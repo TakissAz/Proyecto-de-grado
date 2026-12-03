@@ -136,6 +136,8 @@ class SistemaExpertoZenService
             'comidas_frecuentes' => data_get($hechos, 'preferencias_alimentarias.comidas_frecuentes', []),
             'preparaciones_preferidas' => data_get($hechos, 'preferencias_alimentarias.preparaciones_preferidas', []),
             'sabores_preferidos' => data_get($hechos, 'preferencias_alimentarias.sabores_preferidos', []),
+            'disponibilidad_horaria_completa' => (bool) data_get($hechos, 'disponibilidad_horaria.completa', false),
+            'horarios_comidas' => data_get($hechos, 'disponibilidad_horaria.horarios', []),
         ];
     }
 

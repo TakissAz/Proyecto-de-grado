@@ -16,7 +16,6 @@ export default function Create({ flash }: PageProps) {
         <AuthenticatedLayout header={<h2>Registrar paciente</h2>}>
             <Head title="Registrar paciente" />
             <div className="mx-auto max-w-5xl space-y-5">
-                {flash?.success && <Alerta tipo="success">{flash.success}</Alerta>}
                 {flash?.error && <Alerta tipo="error">{flash.error}</Alerta>}
 
                 <div className="rounded-xl border border-surface-border bg-surface-card dark:border-surface-border-dark dark:bg-surface-card-dark overflow-hidden">

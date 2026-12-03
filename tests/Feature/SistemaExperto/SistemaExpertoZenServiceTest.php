@@ -161,6 +161,8 @@ class SistemaExpertoZenServiceTest extends TestCase
                         'comidas_frecuentes' => [],
                         'preparaciones_preferidas' => [],
                         'sabores_preferidos' => [],
+                        'disponibilidad_horaria_completa' => false,
+                        'horarios_comidas' => [],
                     ], []);
         });
     }

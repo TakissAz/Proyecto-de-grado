@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { ClipboardList, SquarePen, FileText, CheckCircle2, X, ArrowLeft, Leaf } from 'lucide-react';
+import { ClipboardList, SquarePen, CheckCircle2, X, ArrowLeft, Leaf } from 'lucide-react';
 import clsx from 'clsx';
 import AvatarPaciente from '@/Components/ui/avatar-paciente';
 import EstadoPill from '@/Components/ui/estado-pill';
@@ -15,7 +15,6 @@ interface Props {
     estado: 'activo' | 'inactivo';
     onActivar: () => void;
     onInactivar: () => void;
-    onNuevaConsulta: () => void;
 }
 
 export default function PerfilCabecera({
@@ -28,7 +27,6 @@ export default function PerfilCabecera({
     estado,
     onActivar,
     onInactivar,
-    onNuevaConsulta,
 }: Props) {
     return (
         <div className="card-elevated overflow-hidden">
@@ -77,9 +75,6 @@ export default function PerfilCabecera({
                         <BotonLink href={`/endocrinologo/pacientes/${id}/perfil-clinico`} variante="primary" tamano="md">
                             <ClipboardList size={14} strokeWidth={1.8} /> Perfil clínico
                         </BotonLink>
-                        <Boton variante="outline" tamano="sm" onClick={onNuevaConsulta}>
-                            <FileText size={14} strokeWidth={1.8} /> Nueva consulta
-                        </Boton>
                         <BotonLink href={`/endocrinologo/pacientes/${id}/edit`} variante="ghost" tamano="sm">
                             <SquarePen size={14} strokeWidth={1.8} /> Editar
                         </BotonLink>

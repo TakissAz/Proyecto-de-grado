@@ -21,10 +21,10 @@ class DiagnosticoResistenciaInsulinaService
             'antecedentesEndocrinoMetabolicos',
         ]);
 
-        $glucosa = $paciente->resultadosGlucosaInsulina->first();
-        $lipidico = $paciente->resultadosPerfilLipidico->first();
-        $fisica = $paciente->evaluacionesFisicasEndocrinas->first();
-        $antecedentes = $paciente->antecedentesEndocrinoMetabolicos->first();
+        $glucosa = $paciente->resultadosGlucosaInsulina->sortByDesc('id_glucosa_insulina')->first();
+        $lipidico = $paciente->resultadosPerfilLipidico->sortByDesc('id_perfil_lipidico')->first();
+        $fisica = $paciente->evaluacionesFisicasEndocrinas->sortByDesc('id_evaluacion_fisica')->first();
+        $antecedentes = $paciente->antecedentesEndocrinoMetabolicos->sortByDesc('id_antecedente')->first();
 
         // HOMA-IR
         $homaIr = $glucosa?->homa_ir ? (float) $glucosa->homa_ir : null;

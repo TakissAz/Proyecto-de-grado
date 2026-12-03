@@ -52,11 +52,8 @@ export function Desplegable({ titulo, tiene, icono, children, defaultAbierto, ab
         return () => document.removeEventListener('keydown', cerrarConEscape);
     }, [modalAbierto]);
 
-    // Al lanzar una acción secundaria, cierra la vista rápida. El resultado
-    // actualizado se mostrará en el card inline que abre la pantalla padre.
-    useEffect(() => {
-        if (modalSuspendido) setModalAbierto(false);
-    }, [modalSuspendido]);
+    // La vista rápida se oculta mientras un formulario secundario está abierto,
+    // pero conserva su estado para reaparecer con los datos actualizados al guardar.
 
     const handleClick = () => {
         if (!modoModal) {

@@ -2,6 +2,7 @@ import { AlertTriangle, CalendarDays, CheckCircle2, ClipboardList, Coffee, Eye, 
 import { useState } from 'react';
 import clsx from 'clsx';
 import { Badge } from '@/Components/ui/badge';
+import PortalModal from '@/Components/ui/portal-modal';
 import type { SeguimientoPacienteNutricionista } from '@/Pages/Nutricionista/Pacientes/PerfilNutricional/tipos';
 
 const texto = (v: unknown) => v === null || v === undefined || v === '' ? 'Sin registro' : String(v).replaceAll('_', ' ');
@@ -256,7 +257,8 @@ function ModalDetalleDia({ dia, cerrar }: { dia: SeguimientoPacienteNutricionist
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 backdrop-blur-[3px] p-4">
+        <PortalModal>
+        <div className="fixed inset-0 z-[1000] flex items-center justify-center overflow-y-auto bg-black/65 p-4 backdrop-blur-sm">
             <div className="relative w-full max-w-3xl rounded-2xl border border-surface-border bg-surface-card shadow-2xl dark:border-surface-border-dark dark:bg-surface-card-dark max-h-[88vh] overflow-hidden flex flex-col animate-scale-in">
                 {/* Header con color según rendimiento */}
                 <div className={clsx('px-6 py-5 shrink-0', headerBg)}>
@@ -320,7 +322,10 @@ function ModalDetalleDia({ dia, cerrar }: { dia: SeguimientoPacienteNutricionist
                                             <p className="text-[10px] text-ink-muted dark:text-ink-muted-dark">Horario planificado: {c.hora_sugerida ?? 'Sin hora'}</p>
                                         </div>
                                     </div>
-                                    <Badge color={estadoColor[c.estado_cumplimiento] ?? 'gray'}>{texto(c.estado_cumplimiento)}</Badge>
+                                    <div className="flex flex-wrap justify-end gap-1.5">
+                                        <Badge color={estadoColor[c.estado_cumplimiento] ?? 'gray'}>{texto(c.estado_cumplimiento)}</Badge>
+                                        {c.registro_tardio && <Badge color="orange">Registro tardío</Badge>}
+                                    </div>
                                 </div>
 
                                 {/* Body de la comida */}
@@ -403,6 +408,7 @@ function ModalDetalleDia({ dia, cerrar }: { dia: SeguimientoPacienteNutricionist
             {/* Backdrop */}
             <div className="absolute inset-0 -z-10" onClick={cerrar} />
         </div>
+        </PortalModal>
     );
 }
 

@@ -37,7 +37,9 @@ class PerfilClinicoService
             'resultadosGlucosaInsulina' => fn ($q) => $q->latest('id_glucosa_insulina'),
             'resultadosPerfilLipidico' => fn ($q) => $q->latest('id_perfil_lipidico'),
             'evaluacionesEcograficas' => fn ($q) => $q->latest('id_ecografia'),
-            'diagnosticosPmos' => fn ($q) => $q->latest('fecha_diagnostico'),
+            'diagnosticosPmos' => fn ($q) => $q
+                ->orderByDesc('fecha_diagnostico')
+                ->orderByDesc('id_diagnostico_pmos'),
             'diagnosticosResistenciaInsulina' => fn ($q) => $q->latest('created_at'),
         ]);
 
@@ -57,6 +59,8 @@ class PerfilClinicoService
         $diagnosticoPmos = $this->obtenerDiagnosticoPmos($paciente);
         $evaluacionRi = $this->diagnosticoRiService->evaluarCriterios($paciente);
         $diagnosticoRi = $this->obtenerDiagnosticoRi($paciente);
+        $evaluacionPmos['cambios_pendientes'] = $this->cambiosPendientesPmos($paciente, $evaluacionPmos);
+        $evaluacionRi['cambios_pendientes'] = $this->cambiosPendientesRi($paciente, $evaluacionRi);
 
         return [
             'paciente' => $paciente,
@@ -77,6 +81,105 @@ class PerfilClinicoService
             'evaluacion_ri' => $evaluacionRi,
             'diagnostico_ri' => $diagnosticoRi,
         ];
+    }
+
+    private function cambiosPendientesPmos(Paciente $paciente, array $evaluacion): array
+    {
+        $diagnostico = $paciente->diagnosticosPmos->first();
+        $cambios = $this->fuentesModificadas($diagnostico, [
+            ['Historia menstrual', $paciente->historiaMenstrual->first(), 'id_historia_menstrual'],
+            ['Hiperandrogenismo', $paciente->historiaHiperandrogenica->first(), 'id_historia_hiperandrogenica'],
+            ['Perfil androgénico', $paciente->resultadosPerfilAndrogenico->first(), 'id_perfil_androgenico'],
+            ['Diagnósticos diferenciales', $paciente->resultadosDiferencialesEndocrinos->first(), 'id_diferencial_endocrino'],
+            ['Ecografía', $paciente->evaluacionesEcograficas->first(), 'id_ecografia'],
+        ]);
+
+        if (! $diagnostico) {
+            return $cambios;
+        }
+
+        $comparaciones = [
+            'Historia menstrual' => (bool) $diagnostico->cumple_alteracion_ovulatoria !== (bool) ($evaluacion['cumple_alteracion_ovulatoria'] ?? false),
+            'Hiperandrogenismo' => (bool) $diagnostico->cumple_hiperandrogenismo_clinico !== (bool) ($evaluacion['cumple_hiperandrogenismo_clinico'] ?? false),
+            'Perfil androgénico' => (bool) $diagnostico->cumple_hiperandrogenismo_bioquimico !== (bool) ($evaluacion['cumple_hiperandrogenismo_bioquimico'] ?? false),
+            'Diagnósticos diferenciales' => (bool) $diagnostico->diagnosticos_diferenciales_descartados !== (bool) ($evaluacion['diagnosticos_diferenciales_descartados'] ?? false),
+            'Ecografía' => (bool) $diagnostico->cumple_morfologia_ovarica !== (bool) ($evaluacion['cumple_morfologia_ovarica'] ?? false),
+        ];
+
+        return $this->agregarCambiosDetectados($cambios, $comparaciones);
+    }
+
+    private function cambiosPendientesRi(Paciente $paciente, array $evaluacion): array
+    {
+        $diagnostico = $paciente->diagnosticosResistenciaInsulina->first();
+        $glucosaInsulina = $paciente->resultadosGlucosaInsulina->first();
+        $cambios = $this->fuentesModificadas($diagnostico, [
+            ['Glucosa e insulina', $glucosaInsulina, 'id_glucosa_insulina'],
+            ['Perfil lipídico', $paciente->resultadosPerfilLipidico->first(), 'id_perfil_lipidico'],
+            ['Evaluación física', $paciente->evaluacionesFisicasEndocrinas->first(), 'id_evaluacion_fisica'],
+            ['Antecedentes endocrino-metabólicos', $paciente->antecedentesEndocrinoMetabolicos->first(), null],
+        ]);
+
+        if (! $diagnostico) {
+            return $cambios;
+        }
+
+        $valoresMetabolicosCambiaron = $glucosaInsulina && (
+            $this->numerosDifieren($diagnostico->homa_ir, $glucosaInsulina->homa_ir)
+            || $this->numerosDifieren($diagnostico->glucosa_ayunas, $glucosaInsulina->glucosa_ayunas)
+            || $this->numerosDifieren($diagnostico->insulina_ayunas, $glucosaInsulina->insulina_ayunas)
+            || $this->numerosDifieren($diagnostico->hemoglobina_glicosilada, $glucosaInsulina->hemoglobina_glicosilada)
+        );
+
+        return $this->agregarCambiosDetectados($cambios, [
+            'Glucosa e insulina' => $valoresMetabolicosCambiaron,
+            'Indicadores metabólicos' => (bool) $diagnostico->resistencia_confirmada !== ($evaluacion['diagnostico_sugerido'] === 'compatible_resistencia_insulina'),
+        ]);
+    }
+
+    private function agregarCambiosDetectados(array $cambios, array $comparaciones): array
+    {
+        foreach ($comparaciones as $fuente => $cambioDetectado) {
+            if ($cambioDetectado && ! in_array($fuente, $cambios, true)) {
+                $cambios[] = $fuente;
+            }
+        }
+
+        return $cambios;
+    }
+
+    private function numerosDifieren(mixed $anterior, mixed $actual): bool
+    {
+        if ($anterior === null || $anterior === '' || $actual === null || $actual === '') {
+            return $anterior !== $actual;
+        }
+
+        return abs((float) $anterior - (float) $actual) > 0.0001;
+    }
+
+    private function fuentesModificadas(?object $diagnostico, array $fuentes): array
+    {
+        if (! $diagnostico) {
+            return [];
+        }
+
+        return collect($fuentes)
+            ->filter(function (array $fuente) use ($diagnostico): bool {
+                [$nombre, $registro, $campoDiagnostico] = $fuente;
+
+                if (! $registro) {
+                    return false;
+                }
+
+                $esNuevaFuente = $campoDiagnostico !== null
+                    && (int) $diagnostico->getAttribute($campoDiagnostico) !== (int) $registro->getKey();
+                $fueActualizada = $registro->updated_at?->gt($diagnostico->created_at) ?? false;
+
+                return $esNuevaFuente || $fueActualizada;
+            })
+            ->map(fn (array $fuente) => $fuente[0])
+            ->values()
+            ->all();
     }
 
     /**
@@ -535,6 +638,7 @@ class PerfilClinicoService
 
         return [
             'id_diagnostico_pmos'                   => $registro->id_diagnostico_pmos,
+            'total_versiones'                        => $paciente->diagnosticosPmos->count(),
             'id_consulta_endocrinologica'           => $registro->id_consulta_endocrinologica,
             'fecha_diagnostico'                     => $registro->fecha_diagnostico?->format('Y-m-d'),
             'cumple_alteracion_ovulatoria'          => $registro->cumple_alteracion_ovulatoria,
@@ -581,6 +685,7 @@ class PerfilClinicoService
 
         return [
             'id_diagnostico_ri'           => $registro->id_diagnostico_ri,
+            'total_versiones'              => $paciente->diagnosticosResistenciaInsulina->count(),
             'id_consulta_endocrinologica' => $registro->id_consulta_endocrinologica,
             'fecha_diagnostico'           => $registro->fecha_diagnostico?->format('Y-m-d'),
             'homa_ir'                     => $registro->homa_ir,

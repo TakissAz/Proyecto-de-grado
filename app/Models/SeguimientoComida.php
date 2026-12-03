@@ -14,7 +14,7 @@ class SeguimientoComida extends Model
     protected $primaryKey = 'id_seguimiento_comida';
     protected $fillable = [
         'id_paciente', 'id_plan_alimentario', 'id_dia_plan_alimentario', 'id_comida_plan_alimentario',
-        'fecha_seguimiento', 'estado_cumplimiento', 'porcentaje_consumido', 'nivel_agrado',
+        'fecha_seguimiento', 'registro_tardio', 'estado_cumplimiento', 'porcentaje_consumido', 'nivel_agrado',
         'desea_repetir', 'nivel_saciedad', 'nivel_hambre_posterior', 'ansiedad_posterior',
         'presento_molestia', 'tipo_molestia', 'intensidad_molestia', 'dificultad_preparacion',
         'consiguio_ingredientes', 'motivo_no_cumplimiento', 'comida_reemplazo', 'motivo_reemplazo',
@@ -22,7 +22,7 @@ class SeguimientoComida extends Model
         'registrado_por', 'revisado_por_nutricionista', 'fecha_revision_nutricionista',
     ];
     protected $casts = [
-        'fecha_seguimiento' => 'date', 'porcentaje_consumido' => 'integer',
+        'fecha_seguimiento' => 'date', 'registro_tardio' => 'boolean', 'porcentaje_consumido' => 'integer',
         'desea_repetir' => 'boolean', 'ansiedad_posterior' => 'boolean',
         'presento_molestia' => 'boolean', 'consiguio_ingredientes' => 'boolean',
         'revisado_por_nutricionista' => 'boolean', 'fecha_revision_nutricionista' => 'datetime',

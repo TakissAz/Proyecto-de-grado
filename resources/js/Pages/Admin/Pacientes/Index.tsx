@@ -2,14 +2,15 @@ declare const route: any;
 
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { PageProps } from '@/types';
-import { Head } from '@inertiajs/react';
-import { Plus, Eye, Pencil, CheckCircle, Ban, X, Search, Users } from 'lucide-react';
+import { Head, router } from '@inertiajs/react';
+import { Plus, Eye, Pencil, CheckCircle, Ban, X, Search, Users, FileDown } from 'lucide-react';
 import { Badge } from '@/Components/ui/badge';
 import { Boton, BotonLink } from '@/Components/ui/boton';
 import Alerta from '@/Components/ui/alerta';
 import AvatarIniciales from '@/Components/ui/avatar-iniciales';
 import { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
+import { visitaSuave } from '@/Config/inertia';
 
 interface UserOption { name: string; email: string; }
 
@@ -52,26 +53,13 @@ export default function Index({ pacientes, filtros, flash }: Props) {
         const params = new URLSearchParams();
         if (buscarRef.current) params.set('buscar', buscarRef.current);
         params.set('page', String(page));
-        window.location.href = `/admin/pacientes?${params.toString()}`;
+        router.get('/admin/pacientes', Object.fromEntries(params.entries()), visitaSuave);
     };
 
-    const clearFilters = () => { setBuscar(''); window.location.href = '/admin/pacientes'; };
+    const clearFilters = () => { setBuscar(''); router.get('/admin/pacientes', {}, visitaSuave); };
 
     const cambiarEstado = (idPaciente: number, accion: 'activar' | 'inactivar') => {
-        const form = document.createElement('form');
-        form.method = 'POST';
-        form.action = `/admin/pacientes/${idPaciente}/${accion}`;
-        form.style.display = 'none';
-        const csrfInput = document.createElement('input');
-        csrfInput.name = '_token';
-        csrfInput.value = (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement)?.content ?? '';
-        const methodInput = document.createElement('input');
-        methodInput.name = '_method';
-        methodInput.value = 'PATCH';
-        form.appendChild(csrfInput);
-        form.appendChild(methodInput);
-        document.body.appendChild(form);
-        form.submit();
+        router.patch(`/admin/pacientes/${idPaciente}/${accion}`, {}, visitaSuave);
     };
 
     const filas = pacientes?.data ?? [];
@@ -97,12 +85,9 @@ export default function Index({ pacientes, filtros, flash }: Props) {
                             <p className="text-[12px] text-ink-muted dark:text-ink-muted-dark">Busca y administra los registros clínicos base.</p>
                         </div>
                     </div>
-                    <BotonLink href={route('admin.pacientes.create')} tamano="md">
-                        <Plus size={15} strokeWidth={2} /> Crear paciente
-                    </BotonLink>
+                    <div className="flex items-center gap-2"><a href={route('admin.reportes.pacientes.pdf', { buscar })} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-lg border border-surface-border bg-surface-card px-3 py-2 text-[11px] font-semibold text-ink hover:border-brand-green/40 dark:border-surface-border-dark dark:bg-surface-card-dark dark:text-ink-dark"><FileDown size={14} /> Reporte</a><BotonLink href={route('admin.pacientes.create')} tamano="md"><Plus size={15} strokeWidth={2} /> Crear paciente</BotonLink></div>
                 </div>
 
-                {flash?.success ? <Alerta tipo="success">{flash.success}</Alerta> : null}
                 {flash?.error ? <Alerta tipo="error">{flash.error}</Alerta> : null}
 
                 {/* Filtros */}
@@ -184,7 +169,7 @@ export default function Index({ pacientes, filtros, flash }: Props) {
                                         <button key={`${label}-${i}`}
                                             className={clsx('flex h-7 min-w-7 items-center justify-center rounded-lg px-2 text-[11px] font-semibold transition-colors disabled:opacity-40',
                                                 link.active ? 'bg-brand-green text-white' : 'text-ink-muted hover:bg-black/[0.04] dark:text-ink-muted-dark dark:hover:bg-white/[0.05]')}
-                                            disabled={!link.url} onClick={() => link.url && (window.location.href = link.url)}
+                                            disabled={!link.url} onClick={() => link.url && router.get(link.url, {}, visitaSuave)}
                                             dangerouslySetInnerHTML={{ __html: label }} />
                                     );
                                 })}

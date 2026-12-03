@@ -12,7 +12,7 @@ interface Props extends PageProps {
   filtros: { buscar: string; tipo: string };
 }
 
-const etiqueta = (valor: string) => ({ ajuste_calorico: 'Ajuste calórico', distribucion_macros: 'Distribución de macros', limite_calorico: 'Límite de seguridad', objetivo_principal: 'Objetivo principal', nivel_actividad: 'Nivel de actividad', calorias_objetivo: 'Calorías preliminares', default: 'Siempre que no aplique otra regla', in: 'está entre', not_in: 'no está entre', '=': 'es igual a', '!=': 'es diferente de', '>': 'es mayor que', '>=': 'es mayor o igual que', '<': 'es menor que', '<=': 'es menor o igual que' }[valor] ?? valor.replaceAll('_', ' '));
+const etiqueta = (valor: string) => ({ ajuste_calorico: 'Ajuste calórico', distribucion_macros: 'Distribución de macros', limite_calorico: 'Límite de seguridad', orientacion_clinica: 'Orientación clínica', objetivo_principal: 'Objetivo principal', nivel_actividad: 'Nivel de actividad', imc: 'IMC', diagnostico_pmos_confirmado: 'PMOS confirmado', resistencia_insulina_confirmada: 'Resistencia a la insulina confirmada', grado_resistencia: 'Grado de resistencia', riesgo_metabolico_pmos: 'Riesgo metabólico PMOS', calorias_objetivo: 'Calorías preliminares', default: 'Siempre que no aplique otra regla', in: 'está entre', not_in: 'no está entre', '=': 'es igual a', '!=': 'es diferente de', '>': 'es mayor que', '>=': 'es mayor o igual que', '<': 'es menor que', '<=': 'es menor o igual que' }[valor] ?? valor.replaceAll('_', ' '));
 
 const resultadoTexto = (resultado: Record<string, number | string>) => Object.entries(resultado).map(([clave, valor]) => `${etiqueta(clave)}: ${valor}`).join(' · ');
 const condicionTexto = (valor: ReglaNutricional['condicion_valor']) => Array.isArray(valor) ? valor.join(', ') : String(valor ?? '');
@@ -29,7 +29,6 @@ export default function Index({ reglas, filtros, flash }: Props) {
     <AuthenticatedLayout title="Reglas nutricionales">
       <Head title="Reglas nutricionales" />
       <div className="space-y-5">
-        {flash?.success && <Alerta tipo="success">{flash.success}</Alerta>}
         <section className="card-elevated overflow-hidden">
           <div className="border-b border-surface-border p-5 dark:border-surface-border-dark">
             <div className="flex flex-wrap items-start justify-between gap-4">
@@ -38,7 +37,7 @@ export default function Index({ reglas, filtros, flash }: Props) {
             </div>
             <form onSubmit={filtrar} className="mt-5 flex flex-wrap gap-2">
               <div className="relative min-w-[230px] flex-1"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted" /><input value={buscar} onChange={e => setBuscar(e.target.value)} placeholder="Buscar por código o nombre" className="w-full rounded-lg border border-surface-border bg-[#FAF9F6] py-2 pl-9 pr-3 text-xs outline-none focus:border-brand-green/50 dark:border-surface-border-dark dark:bg-[#20232B] dark:text-ink-dark" /></div>
-              <select value={tipo} onChange={e => { setTipo(e.target.value); router.get('/nutricionista/reglas-nutricionales', { buscar, tipo: e.target.value }, { preserveState: true, replace: true }); }} className="rounded-lg border border-surface-border bg-[#FAF9F6] px-3 py-2 text-xs dark:border-surface-border-dark dark:bg-[#20232B] dark:text-ink-dark"><option value="">Todos los grupos</option><option value="ajuste_calorico">Ajuste calórico</option><option value="distribucion_macros">Distribución de macros</option><option value="limite_calorico">Límite de seguridad</option></select>
+              <select value={tipo} onChange={e => { setTipo(e.target.value); router.get('/nutricionista/reglas-nutricionales', { buscar, tipo: e.target.value }, { preserveState: true, replace: true }); }} className="rounded-lg border border-surface-border bg-[#FAF9F6] px-3 py-2 text-xs dark:border-surface-border-dark dark:bg-[#20232B] dark:text-ink-dark"><option value="">Todos los grupos</option><option value="ajuste_calorico">Ajuste calórico</option><option value="distribucion_macros">Distribución de macros</option><option value="limite_calorico">Límite de seguridad</option><option value="orientacion_clinica">Orientación clínica</option></select>
               <button className="rounded-lg border border-surface-border px-4 py-2 text-xs font-semibold text-ink dark:border-surface-border-dark dark:text-ink-dark">Filtrar</button>
             </form>
           </div>

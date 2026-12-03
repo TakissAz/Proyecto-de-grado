@@ -2,6 +2,7 @@ import { useForm } from '@inertiajs/react';
 import { X, UtensilsCrossed } from 'lucide-react';
 import { useEffect } from 'react';
 import { Boton } from '@/Components/ui/boton';
+import PortalModal from '@/Components/ui/portal-modal';
 import clsx from 'clsx';
 import type { Registro, Opciones } from '../../tipos';
 
@@ -46,7 +47,7 @@ export default function ModalHabitos({ abierto, cerrar, registro, pacienteId, op
 
     const enviar = (e: React.FormEvent) => {
         e.preventDefault();
-        const opts = { preserveScroll: true, preserveState: false, onSuccess: () => { reset(); cerrar(); } };
+        const opts = { preserveScroll: true, preserveState: true, replace: true, showProgress: false, onSuccess: () => { reset(); cerrar(); } };
         id ? put(url, opts) : post(url, opts);
     };
 
@@ -76,7 +77,8 @@ export default function ModalHabitos({ abierto, cerrar, registro, pacienteId, op
     );
 
     return (
-        <div className="modal modal-open z-50">
+        <PortalModal>
+        <div className="modal modal-open z-[1000] bg-black/65 p-4 backdrop-blur-sm">
             <div className="modal-box max-w-xl bg-surface-card p-0 overflow-hidden dark:bg-surface-card-dark">
                 {/* Header */}
                 <div className="flex items-center justify-between px-5 py-4 border-b border-surface-border dark:border-surface-border-dark">
@@ -148,7 +150,8 @@ export default function ModalHabitos({ abierto, cerrar, registro, pacienteId, op
                     </Boton>
                 </div>
             </div>
-            <button type="button" className="modal-backdrop" onClick={cerrar} aria-label="Cerrar" />
+            <button type="button" className="absolute inset-0 -z-10" onClick={cerrar} aria-label="Cerrar" />
         </div>
+        </PortalModal>
     );
 }

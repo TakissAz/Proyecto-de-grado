@@ -28,8 +28,8 @@ class MiPerfilController extends Controller
         abort_unless($user->paciente, 404, 'No existe un perfil de paciente asociado a esta cuenta.');
 
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'telefono' => ['nullable', 'string', 'max:30'],
+            'name' => ['sometimes', 'required', 'string', 'max:255', "regex:/^[\\pL\\s'\-]+$/u"],
+            'telefono' => ['nullable', 'string', 'min:7', 'max:15', 'regex:/^[0-9]+$/'],
             'direccion' => ['nullable', 'string', 'max:255'],
             'fecha_nacimiento' => ['nullable', 'date', 'before:today'],
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
@@ -37,7 +37,9 @@ class MiPerfilController extends Controller
 
         DB::transaction(function () use ($request, $user, $data): void {
             $avatarAnterior = $user->avatar;
-            $user->name = $data['name'];
+            if (array_key_exists('name', $data)) {
+                $user->name = $data['name'];
+            }
 
             if ($request->hasFile('avatar')) {
                 $user->avatar = $request->file('avatar')->store('avatars', 'public');
@@ -54,7 +56,7 @@ class MiPerfilController extends Controller
             ]);
         });
 
-        return back()->with('success', 'Tu perfil fue actualizado correctamente.');
+        return back();
     }
 
     private function datos($user): array

@@ -14,6 +14,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Models\UserRole;
 use App\Services\Paciente\ListaComprasPacienteService;
+use Illuminate\Support\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -33,6 +34,42 @@ class PlanPacientePdfTest extends TestCase
         [$u,$p] = $this->paciente();
         $this->plan($p, 'aprobado', 'Plan aprobado');
         $this->actingAs($u)->get(route('paciente.plan-alimentario.pdf'))->assertOk();
+    }
+
+    public function test_paciente_descarga_su_plan_desde_el_dia_anterior_al_inicio(): void
+    {
+        [$u, $p] = $this->paciente();
+        $plan = $this->plan($p, 'aprobado', 'Plan de mañana');
+        $inicio = Carbon::today('America/La_Paz')->addDay();
+        $plan->update(['fecha_inicio' => $inicio, 'fecha_fin' => $inicio->copy()->addDays(6)]);
+        $plan->dias()->update(['fecha' => $inicio]);
+
+        $this->actingAs($u)->get(route('paciente.plan-alimentario.pdf'))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+    }
+
+    public function test_paciente_descarga_lista_de_compras_en_pdf(): void
+    {
+        [$u, $p] = $this->paciente('Lucía');
+        $this->plan($p, 'activo', 'Plan de compras');
+
+        $this->actingAs($u)->get(route('paciente.lista-compras.reporte-pdf'))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+    }
+
+    public function test_paciente_descarga_lista_de_compras_desde_el_dia_anterior(): void
+    {
+        [$u, $p] = $this->paciente();
+        $plan = $this->plan($p, 'aprobado', 'Plan de mañana');
+        $inicio = Carbon::today('America/La_Paz')->addDay();
+        $plan->update(['fecha_inicio' => $inicio, 'fecha_fin' => $inicio->copy()->addDays(6)]);
+        $plan->dias()->update(['fecha' => $inicio]);
+
+        $this->actingAs($u)->get(route('paciente.lista-compras.reporte-pdf'))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('estadosNoVisibles')]
@@ -77,6 +114,22 @@ class PlanPacientePdfTest extends TestCase
         }
         foreach (['puntaje experto', 'reglas activadas', 'confianza experta', 'hechos utilizados'] as $texto) {
             $this->assertStringNotContainsString($texto, strtolower($html));
+        }
+        $this->assertStringContainsString('.day{margin-bottom:14px}', $html);
+        $this->assertStringContainsString('.meal{margin:5px 0;padding:7px;border:1px solid #d9e1de;border-left:3px solid #2f8066;page-break-inside:avoid}', $html);
+        $this->assertStringNotContainsString('.day{page-break-inside:avoid', $html);
+    }
+
+    public function test_vista_de_lista_de_compras_contiene_datos_reales_del_plan(): void
+    {
+        [$u, $p] = $this->paciente('Lucía');
+        $plan = $this->plan($p, 'activo', 'Plan de compras');
+        $plan->load(['paciente', 'nutricionista', 'dias.comidas.componentes.alimento', 'dias.comidas.componentes.receta.recetaAlimentos.alimento']);
+        $lista = app(ListaComprasPacienteService::class)->generarParaPlan($plan);
+        $html = view('pdf.paciente.lista-compras', ['paciente' => $p, 'plan' => $plan, 'listaCompras' => $lista, 'fechaDescarga' => now()])->render();
+
+        foreach (['Mi lista de compras', 'Lucía', 'Plan de compras', 'Avena', 'Ingredientes por categoría'] as $texto) {
+            $this->assertStringContainsString($texto, $html);
         }
     }
 

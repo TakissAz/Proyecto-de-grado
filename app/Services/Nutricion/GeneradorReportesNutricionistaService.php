@@ -13,6 +13,7 @@ class GeneradorReportesNutricionistaService
         'adherencia' => ['titulo' => 'Cumplimiento y adherencia', 'descripcion' => 'Evalúa cuánto se siguió el plan y quién necesita acompañamiento.'],
         'planes' => ['titulo' => 'Planes alimentarios', 'descripcion' => 'Controla la vigencia, estado, energía y origen de cada planificación.'],
         'incidencias' => ['titulo' => 'Incidencias de seguimiento', 'descripcion' => 'Reúne omisiones, reemplazos y comidas parciales para orientar ajustes.'],
+        'sin_seguimiento' => ['titulo' => 'Pacientes sin seguimiento', 'descripcion' => 'Identifica planes iniciados sin registros o con seguimiento pendiente de verificación.'],
     ];
 
     public function __construct(private readonly ProgresoPacientesNutricionistaService $progreso) {}
@@ -29,6 +30,7 @@ class GeneradorReportesNutricionistaService
         $items = collect($this->progreso->obtener($nutricionista)['pacientes'])
             ->filter(fn (array $item): bool => $this->coincideProgreso($item, $filtros));
         if ($tipo === 'incidencias') $items = $items->filter(fn ($item) => $item['semana']['parciales'] + $item['semana']['reemplazadas'] + $item['semana']['no_realizadas'] > 0 || in_array($item['estado_seguimiento'], ['requiere_atencion', 'sin_registros'], true));
+        if ($tipo === 'sin_seguimiento') $items = $items->filter(fn ($item) => $item['semana']['registradas'] === 0 || $item['estado_seguimiento'] === 'sin_registros');
 
         [$columnas, $transformar] = match ($tipo) {
             'pacientes' => [[
@@ -95,6 +97,27 @@ class GeneradorReportesNutricionistaService
                 ]),
             ];
             $respuesta['interpretacion'] = $this->interpretacionIncidencias($items, array_sum($totales));
+        }
+
+        if ($tipo === 'sin_seguimiento') {
+            $respuesta['graficos'] = [
+                'seguimiento' => $this->distribucion($items, fn (array $item): string => $item['estado_seguimiento'], [
+                    'sin_registros'=>'Sin registros',
+                    'requiere_atencion'=>'Requiere atención',
+                    'en_progreso'=>'En progreso',
+                    'al_dia'=>'Al día',
+                ]),
+                'estados' => $this->distribucion($items, fn (array $item): string => $item['plan']['estado'], [
+                    'sugerido'=>'Sugerido',
+                    'en_revision'=>'En revisión',
+                    'aprobado'=>'Aprobado',
+                    'activo'=>'Activo',
+                    'finalizado'=>'Finalizado',
+                ]),
+            ];
+            $respuesta['interpretacion'] = $items->isEmpty()
+                ? 'No existen pacientes sin seguimiento para los filtros seleccionados.'
+                : "Se identificaron {$items->count()} paciente(s) sin registros evaluables. Conviene verificar la fecha de inicio, el acceso al plan y posibles barreras de registro.";
         }
 
         return $respuesta;

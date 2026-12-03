@@ -13,7 +13,7 @@ export default function UsuariosTabla({ usuarios, onEditar }: { usuarios: UserRo
             <td className="px-5 py-3"><div className="flex items-center gap-2.5"><AvatarIniciales nombre={usuario.name} size={32} /><div className="min-w-0"><p className="truncate text-[12.5px] font-semibold leading-tight text-ink dark:text-ink-dark">{usuario.name}</p><p className="truncate text-[10.5px] text-ink-muted dark:text-ink-muted-dark">{usuario.email}</p></div></div></td>
             <td className="px-3 py-3"><div className="flex max-w-[240px] flex-wrap gap-1">{(usuario.roles ?? []).length ? usuario.roles?.map((rol) => <span key={`${usuario.id}-${rol.id_rol}`} className="rounded-full bg-black/[0.035] px-2 py-1 text-[10.5px] font-medium capitalize text-ink-muted dark:bg-white/[0.06] dark:text-ink-muted-dark">{rol.nombre}</span>) : <span className="text-[11px] italic text-ink-muted/70 dark:text-ink-muted-dark/70">Sin rol asignado</span>}</div></td>
             <td className="px-3 py-3"><UsuarioEstado estado={usuario.estado} /></td><td className="px-3 py-3 text-[11.5px] text-ink-muted dark:text-ink-muted-dark">{usuario.ultimo_acceso ?? 'Sin registro'}</td>
-            <td className="px-5 py-3"><UsuarioAcciones id={usuario.id} estado={usuario.estado} onEditar={() => onEditar(usuario)} /></td>
+            <td className="px-5 py-3"><UsuarioAcciones id={usuario.id} nombre={usuario.name} estado={usuario.estado} onEditar={() => onEditar(usuario)} /></td>
         </tr>)}</tbody>
     </table></div>;
 }

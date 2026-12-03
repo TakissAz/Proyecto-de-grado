@@ -106,6 +106,7 @@ class PerfilNutricionalService
         Paciente $paciente
     ): ?RecomendacionNutricionalExperta {
         return $paciente->recomendacionesNutricionalesExpertas()
+            ->where('estado_validacion_experta', '!=', 'rechazado')
             ->latest('id_recomendacion_nutricional_experta')
             ->first();
     }

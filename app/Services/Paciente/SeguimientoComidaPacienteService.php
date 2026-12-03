@@ -23,11 +23,27 @@ class SeguimientoComidaPacienteService
                 'id_plan_alimentario' => $plan->getKey(),
                 'id_dia_plan_alimentario' => $comida->dia->getKey(),
                 'fecha_seguimiento' => $comida->dia->fecha ?? now()->toDateString(),
+                'registro_tardio' => $this->esRegistroTardio($comida),
                 'registrado_por' => Auth::id(),
                 'revisado_por_nutricionista' => false,
                 'fecha_revision_nutricionista' => null,
             ])
         );
+    }
+
+    /** Un registro puede enviarse desde una hora antes y se considera tardío luego de 90 minutos. */
+    private function esRegistroTardio(ComidaPlanAlimentario $comida): bool
+    {
+        if (! $comida->dia?->fecha || ! $comida->hora_sugerida) {
+            return false;
+        }
+
+        $limite = Carbon::parse(
+            $comida->dia->fecha->toDateString().' '.substr((string) $comida->hora_sugerida, 0, 5),
+            'America/La_Paz'
+        )->addMinutes(90);
+
+        return Carbon::now('America/La_Paz')->gt($limite);
     }
 
     public function validarComidaPerteneceAlPaciente(Paciente $paciente, ComidaPlanAlimentario $comida): void
@@ -41,12 +57,24 @@ class SeguimientoComidaPacienteService
             throw new AuthorizationException('Solo se puede registrar seguimiento en un plan aprobado o activo.');
         }
 
-        $hoy = Carbon::today('America/La_Paz');
+        $ahora = Carbon::now('America/La_Paz');
+        $hoy = $ahora->copy()->startOfDay();
         if ($comida->dia?->fecha?->gt($hoy)) {
             throw new AuthorizationException('Esta comida todavía no corresponde al día actual del plan.');
         }
         if ($plan->fecha_inicio?->gt($hoy)) {
             throw new AuthorizationException('El seguimiento estará disponible cuando comience la semana del plan.');
+        }
+        if ($comida->dia?->fecha?->isSameDay($hoy) && $comida->hora_sugerida) {
+            $horaProgramada = Carbon::parse(
+                $comida->dia->fecha->toDateString().' '.substr((string) $comida->hora_sugerida, 0, 5),
+                'America/La_Paz'
+            );
+            if ($ahora->lt($horaProgramada->subHour())) {
+                throw new AuthorizationException(
+                    'Esta comida podrá registrarse una hora antes de su horario programado.'
+                );
+            }
         }
     }
 

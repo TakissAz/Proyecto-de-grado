@@ -1,17 +1,17 @@
 <!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Evaluación física endocrina</title>
 <style>
-@page{margin:26px 30px}
-body{font-family:DejaVu Sans,sans-serif;color:#243632;font-size:9px;line-height:1.4}
+@page{margin:18px 26px}
+body{font-family:DejaVu Sans,sans-serif;color:#243632;font-size:8.5px;line-height:1.32}
 .brand{color:#176b5b;font-size:9px;font-weight:bold;letter-spacing:1.2px}
-.header{border-bottom:3px solid #1f8a70;padding-bottom:10px}
+.header{border-bottom:3px solid #1f8a70;padding-bottom:6px}
 .header h1{font-size:19px;margin:4px 0;color:#123d35}
 .meta{color:#657a75}
-.hero{margin:12px 0;padding:11px 14px;background:#eaf7f3;border-radius:8px}
+.hero{margin:8px 0;padding:7px 11px;background:#eaf7f3;border-radius:8px}
 .hero .label{font-size:8px;text-transform:uppercase;color:#667b76}
 .hero strong{font-size:15px;color:#176b5b}
-h2{font-size:12px;color:#176b5b;border-bottom:1px solid #b9d8d0;padding-bottom:4px;margin:13px 0 6px}
-table{width:100%;border-collapse:collapse;margin:5px 0}
-td,th{border:1px solid #d6e2df;padding:4px 5px;text-align:center;font-size:8px}
+h2{font-size:11px;color:#176b5b;border-bottom:1px solid #b9d8d0;padding-bottom:3px;margin:8px 0 4px}
+table{width:100%;border-collapse:collapse;margin:3px 0}
+td,th{border:1px solid #d6e2df;padding:3px 4px;text-align:center;font-size:7.6px}
 th{background:#f2f7f5;color:#365d54}
 .label{font-size:8px;text-transform:uppercase;color:#667b76}
 .stats td{width:25%;text-align:center;background:#f7fbfa}
@@ -22,7 +22,7 @@ th{background:#f2f7f5;color:#365d54}
 .filtro{display:inline-block;padding:3px 8px;background:#fff;border:1px solid #80bcae;border-radius:10px;font-size:8px;margin-right:5px}
 .footer{position:fixed;bottom:-15px;left:0;right:0;text-align:center;color:#78908a;font-size:8px}
 .note{padding:8px;background:#fff8df;border:1px solid #e3cb75;border-radius:6px;margin-top:12px}
-.current{width:100%;border-collapse:separate;border-spacing:5px}.current td{width:25%;background:#f7fbfa;text-align:left;padding:8px}.current .num{display:block;margin-top:3px;font-size:14px;font-weight:bold;color:#176b5b}.delta{font-size:7px;color:#657a75}.chart{page-break-inside:avoid;margin:7px 0;padding:8px;border:1px solid #d6e2df}.chart-head{font-weight:bold;color:#176b5b}.line{height:7px;margin:11px 0 4px;background:#edf1ef;border-radius:4px;position:relative}.line-fill{height:7px;background:#3a9860;border-radius:4px}.line-fill.orange{background:#dd8b24}.line-fill.purple{background:#8e55b7}.point{display:inline-block;width:32%;font-size:7px;color:#657a75}.point:last-child{text-align:right}.clinical{background:#fff8ef;color:#a65e0b}.clear{clear:both}
+.current{width:100%;border-collapse:separate;border-spacing:4px}.current td{width:25%;background:#f7fbfa;text-align:left;padding:6px}.current .num{display:block;margin-top:2px;font-size:13px;font-weight:bold;color:#176b5b}.delta{font-size:6.7px;color:#657a75}.chart-grid{width:100%;border-collapse:separate;border-spacing:4px;margin:0 -4px}.chart-grid>tbody>tr>td{width:33.33%;border:0;padding:0;vertical-align:top}.chart{page-break-inside:avoid;margin:0;padding:6px;border:1px solid #d6e2df;background:#fbfcfc}.chart-head{font-weight:bold;color:#176b5b}.trend{width:100%;border-collapse:separate;border-spacing:3px 0;margin:4px 0 2px}.trend td{border:0;padding:0 2px;text-align:center;vertical-align:bottom;background:transparent}.trend-value{font-size:6.7px;font-weight:bold;color:#315f53}.column-space{height:0}.column{width:70%;margin:0 auto;border-radius:3px 3px 0 0;background:#3a9860}.column.orange{background:#dd8b24}.column.purple{background:#8e55b7}.trend-date{border-top:1px solid #c9d7d2;padding-top:2px;font-size:6.1px;color:#657a75}.chart-scale{font-size:6.1px;color:#657a75}.chart-reading{float:right;font-size:6.4px;font-weight:bold;color:#176b5b}.chart-reading.up{color:#b55d1d}.clinical{background:#fff8ef;color:#a65e0b}.clear{clear:both}
 </style></head><body>
 
 <div class="header">
@@ -73,14 +73,34 @@ th{background:#f2f7f5;color:#365d54}
 
 @if($series->isNotEmpty())
 <h2>Evolución entre controles</h2>
+<table class="chart-grid"><tr>
 @foreach($series as $serie)
 @php
-    $primero = $serie['puntos'][0];
-    $ultimo = $serie['puntos'][count($serie['puntos']) - 1];
+    $puntosGrafico = collect($serie['puntos'])->take(-8)->values();
+    $primero = $puntosGrafico->first();
+    $ultimo = $puntosGrafico->last();
     $cambio = round($ultimo['valor'] - $primero['valor'], 2);
+    $minimo = (float) $puntosGrafico->min('valor');
+    $maximo = (float) $puntosGrafico->max('valor');
+    $rango = max(0.01, $maximo - $minimo);
 @endphp
-<div class="chart"><div class="chart-head">{{ $serie['nombre'] }} <span style="float:right">{{ $primero['valor'] }} → {{ $ultimo['valor'] }} {{ $serie['unidad'] }} · {{ $cambio > 0 ? '+' : '' }}{{ $cambio }}</span><div class="clear"></div></div><div class="line"><div class="line-fill {{ $serie['color'] === 'orange' ? 'orange' : ($serie['color'] === 'purple' ? 'purple' : '') }}" style="width:100%"></div></div><div><span class="point">{{ $primero['fecha'] }} · {{ $primero['valor'] }}</span><span class="point" style="text-align:center">{{ count($serie['puntos']) }} controles</span><span class="point">{{ $ultimo['fecha'] }} · {{ $ultimo['valor'] }}</span></div></div>
+<td><div class="chart">
+    <div class="chart-head">{{ $serie['nombre'] }} <span class="chart-reading {{ $cambio > 0 ? 'up' : '' }}">{{ $primero['valor'] }} → {{ $ultimo['valor'] }} {{ $serie['unidad'] }} · cambio {{ $cambio > 0 ? '+' : '' }}{{ $cambio }}</span><div class="clear"></div></div>
+    <table class="trend"><tr>
+    @foreach($puntosGrafico as $punto)
+        @php
+            $altura = 12 + (int) round((($punto['valor'] - $minimo) / $rango) * 24);
+        @endphp
+        <td><div class="trend-value">{{ $punto['valor'] }}</div><div class="column-space" style="height:{{ 36-$altura }}px"></div><div class="column {{ $serie['color'] === 'orange' ? 'orange' : ($serie['color'] === 'purple' ? 'purple' : '') }}" style="height:{{ $altura }}px"></div><div class="trend-date">{{ $punto['fecha'] }}</div></td>
+    @endforeach
+    </tr></table>
+    <div class="chart-scale">
+        Escala relativa del periodo: {{ $minimo }}–{{ $maximo }} {{ $serie['unidad'] }} · se muestran hasta 8 controles recientes
+        @if($serie['umbral'] !== null) · referencia clínica: {{ $serie['umbral'] }}{{ $serie['unidad'] }} @endif
+    </div>
+</div></td>
 @endforeach
+</tr></table>
 @endif
 
 <h2>Registros cronológicos ({{ $registros->count() }})</h2>

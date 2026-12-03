@@ -7,8 +7,6 @@ import AvatarPaciente from '@/Components/ui/avatar-paciente';
 import EstadoPill from '@/Components/ui/estado-pill';
 
 import AlertaDatosPendientes from './componentes/AlertaDatosPendientes';
-import TarjetaConsultaInicial from './componentes/TarjetaConsultaInicial';
-import FormularioConsultaInicial from './componentes/FormularioConsultaInicial';
 import { TarjetaHistoriaMenstrual, CrearHistoriaMenstrual, EditarHistoriaMenstrual } from './componentes/historia-menstrual';
 import { TarjetaHiperandrogenismo, CrearHiperandrogenismo, EditarHiperandrogenismo } from './componentes/hiperandrogenismo';
 import { TarjetaAntecedentes, CrearAntecedentes, EditarAntecedentes } from './componentes/antecedentes';
@@ -69,7 +67,6 @@ export default function PerfilClinico({ perfil, panel_endocrinologico }: Props) 
     }, []);
 
     // Formularios
-    const [formularioConsultaAbierto, setFormularioConsultaAbierto] = useState(false);
     const [formularioHistoriaAbierto, setFormularioHistoriaAbierto] = useState(false);
     const [formularioHistoriaCrearAbierto, setFormularioHistoriaCrearAbierto] = useState(false);
     const [formularioHiperandrogenismoAbierto, setFormularioHiperandrogenismoAbierto] = useState(false);
@@ -92,11 +89,12 @@ export default function PerfilClinico({ perfil, panel_endocrinologico }: Props) 
     const [formularioEcografiaCrearAbierto, setFormularioEcografiaCrearAbierto] = useState(false);
     const [formularioDiagnosticoPmosAbierto, setFormularioDiagnosticoPmosAbierto] = useState(false);
     const [formularioDiagnosticoRiAbierto, setFormularioDiagnosticoRiAbierto] = useState(false);
+    const [nuevaVersionPmos, setNuevaVersionPmos] = useState(false);
+    const [nuevaVersionRi, setNuevaVersionRi] = useState(false);
 
     // Conserva la vista rápida seleccionada, pero la oculta mientras se crea o edita.
     // Al cerrar el formulario vuelve a mostrarse con las props actualizadas por Inertia.
     const formularioSecundarioAbierto = [
-        formularioConsultaAbierto,
         formularioHistoriaAbierto, formularioHistoriaCrearAbierto,
         formularioHiperandrogenismoAbierto, formularioHiperandrogenismoCrearAbierto,
         formularioAntecedentesAbierto, formularioAntecedentesCrearAbierto,
@@ -141,12 +139,6 @@ export default function PerfilClinico({ perfil, panel_endocrinologico }: Props) 
     const [acordeonDiag, setAcordeonDiag] = useState<string | null>(null);
     const toggleAc = (setter: React.Dispatch<React.SetStateAction<string | null>>, key: string) =>
         setter(prev => (prev === key ? null : key));
-
-    // Al entrar, si no hay consulta inicial registrada, abre el modal de consulta
-    useEffect(() => {
-        if (!consulta_inicial) setFormularioConsultaAbierto(true);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
 
     // Progreso por step
     const stepProgreso: Record<StepId, { completados: number; total: number }> = {
@@ -219,7 +211,7 @@ export default function PerfilClinico({ perfil, panel_endocrinologico }: Props) 
                 <AlertaDatosPendientes alertas={alertas} />
 
                 {/* ═══ STEPPER + CONTENIDO ═══ */}
-                <div className="grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-4">
+                <div className="space-y-4">
                     <div className="space-y-4">
                         {/* Steps navigation */}
                         <div className="card-elevated p-2">
@@ -303,11 +295,16 @@ export default function PerfilClinico({ perfil, panel_endocrinologico }: Props) 
 
                             {stepActivo === 'diagnostico' && (
                                 <>
+                                    <div className="flex justify-end">
+                                        <Link href={`/endocrinologo/pacientes/${id}/diagnosticos/historial`} className="inline-flex items-center gap-1.5 rounded-lg border border-surface-border px-3 py-2 text-[10.5px] font-semibold text-ink-muted transition-colors hover:border-brand-green/35 hover:text-brand-green-dark dark:border-surface-border-dark dark:text-ink-muted-dark dark:hover:text-brand-green">
+                                            Ver historial y reportes
+                                        </Link>
+                                    </div>
                                     <Desplegable {...propsVistaRapida} titulo="Diagnóstico PMOS" tiene={!!diagnostico_pmos} abierto={acordeonDiag === 'pmos'} onToggle={() => toggleAc(setAcordeonDiag, 'pmos')}>
-                                        <TarjetaDiagnosticoPmos idPaciente={id} evaluacion={evaluacion_pmos} diagnostico={diagnostico_pmos} onRegistrar={() => setFormularioDiagnosticoPmosAbierto(true)} onEditar={() => setFormularioDiagnosticoPmosAbierto(true)} />
+                                        <TarjetaDiagnosticoPmos idPaciente={id} evaluacion={evaluacion_pmos} diagnostico={diagnostico_pmos} onRegistrar={() => { setNuevaVersionPmos(false); setFormularioDiagnosticoPmosAbierto(true); }} onNuevaVersion={() => { setNuevaVersionPmos(true); setFormularioDiagnosticoPmosAbierto(true); }} onEditar={() => setFormularioDiagnosticoPmosAbierto(true)} />
                                     </Desplegable>
                                     <Desplegable {...propsVistaRapida} titulo="Diagnóstico Resistencia a la Insulina" tiene={!!diagnostico_ri} abierto={acordeonDiag === 'ri'} onToggle={() => toggleAc(setAcordeonDiag, 'ri')}>
-                                        <TarjetaDiagnosticoRi idPaciente={id} evaluacion={evaluacion_ri} diagnostico={diagnostico_ri} onRegistrar={() => setFormularioDiagnosticoRiAbierto(true)} onEditar={() => setFormularioDiagnosticoRiAbierto(true)} />
+                                        <TarjetaDiagnosticoRi idPaciente={id} evaluacion={evaluacion_ri} diagnostico={diagnostico_ri} onRegistrar={() => { setNuevaVersionRi(false); setFormularioDiagnosticoRiAbierto(true); }} onNuevaVersion={() => { setNuevaVersionRi(true); setFormularioDiagnosticoRiAbierto(true); }} onEditar={() => setFormularioDiagnosticoRiAbierto(true)} />
                                     </Desplegable>
                                 </>
                             )}
@@ -318,15 +315,10 @@ export default function PerfilClinico({ perfil, panel_endocrinologico }: Props) 
                         </div>
                     </div>
 
-                    {/* Panel lateral sticky */}
-                    <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
-                        <TarjetaConsultaInicial consulta={consulta_inicial} idPaciente={id} onRegistrar={() => setFormularioConsultaAbierto(true)} onEditar={() => setFormularioConsultaAbierto(true)} />
-                    </aside>
                 </div>
             </div>
 
             {/* ═══ MODALES ═══ */}
-            <FormularioConsultaInicial abierto={formularioConsultaAbierto} idPaciente={id} consultaExistente={consulta_inicial} onCerrar={() => cerrarFormularioActualizando(setFormularioConsultaAbierto)} />
             <CrearHistoriaMenstrual abierto={formularioHistoriaCrearAbierto} idPaciente={id} idConsulta={consulta_inicial?.id_consulta_endocrinologica ?? null} onCerrar={() => cerrarFormularioActualizando(setFormularioHistoriaCrearAbierto)} />
             {historia_menstrual && <EditarHistoriaMenstrual key={`historia-${historia_menstrual.id_historia_menstrual}`} abierto={formularioHistoriaAbierto} idPaciente={id} historia={historia_menstrual} onCerrar={() => cerrarFormularioActualizando(setFormularioHistoriaAbierto)} />}
             <CrearHiperandrogenismo abierto={formularioHiperandrogenismoCrearAbierto} idPaciente={id} idConsulta={consulta_inicial?.id_consulta_endocrinologica ?? null} onCerrar={() => cerrarFormularioActualizando(setFormularioHiperandrogenismoCrearAbierto)} />
@@ -347,8 +339,8 @@ export default function PerfilClinico({ perfil, panel_endocrinologico }: Props) 
             {laboratorios.perfil_lipidico && <EditarPerfilLipidico key={`lipidico-${laboratorios.perfil_lipidico.id_perfil_lipidico}`} abierto={formularioPerfilLipidicoAbierto} idPaciente={id} data={laboratorios.perfil_lipidico} onCerrar={() => cerrarFormularioActualizando(setFormularioPerfilLipidicoAbierto)} />}
             <CrearEcografia abierto={formularioEcografiaCrearAbierto} idPaciente={id} idConsulta={consulta_inicial?.id_consulta_endocrinologica ?? null} onCerrar={() => cerrarFormularioActualizando(setFormularioEcografiaCrearAbierto)} />
             {ecografia && <EditarEcografia key={`ecografia-${ecografia.id_ecografia}`} abierto={formularioEcografiaAbierto} idPaciente={id} ecografia={ecografia} onCerrar={() => cerrarFormularioActualizando(setFormularioEcografiaAbierto)} />}
-            <FormularioDiagnosticoPmos abierto={formularioDiagnosticoPmosAbierto} idPaciente={id} idConsulta={consulta_inicial?.id_consulta_endocrinologica ?? null} evaluacion={evaluacion_pmos} existente={diagnostico_pmos} onCerrar={() => cerrarFormularioActualizando(setFormularioDiagnosticoPmosAbierto)} />
-            <FormularioDiagnosticoRi abierto={formularioDiagnosticoRiAbierto} idPaciente={id} idConsulta={consulta_inicial?.id_consulta_endocrinologica ?? null} evaluacion={evaluacion_ri} existente={diagnostico_ri} onCerrar={() => cerrarFormularioActualizando(setFormularioDiagnosticoRiAbierto)} />
+            <FormularioDiagnosticoPmos key={`pmos-${nuevaVersionPmos ? `nueva-${evaluacion_pmos.id_historia_menstrual}-${evaluacion_pmos.id_historia_hiperandrogenica}-${evaluacion_pmos.id_perfil_androgenico}-${evaluacion_pmos.id_ecografia}` : `edicion-${diagnostico_pmos?.id_diagnostico_pmos ?? 'sin-registro'}`}`} abierto={formularioDiagnosticoPmosAbierto} idPaciente={id} idConsulta={consulta_inicial?.id_consulta_endocrinologica ?? null} evaluacion={evaluacion_pmos} existente={nuevaVersionPmos ? null : diagnostico_pmos} onCerrar={() => { setNuevaVersionPmos(false); cerrarFormularioActualizando(setFormularioDiagnosticoPmosAbierto); }} />
+            <FormularioDiagnosticoRi key={`ri-${nuevaVersionRi ? `nueva-${evaluacion_ri.id_glucosa_insulina}-${evaluacion_ri.homa_ir}-${evaluacion_ri.glucosa_ayunas}-${evaluacion_ri.insulina_ayunas}` : `edicion-${diagnostico_ri?.id_diagnostico_ri ?? 'sin-registro'}`}`} abierto={formularioDiagnosticoRiAbierto} idPaciente={id} idConsulta={consulta_inicial?.id_consulta_endocrinologica ?? null} evaluacion={evaluacion_ri} existente={nuevaVersionRi ? null : diagnostico_ri} onCerrar={() => { setNuevaVersionRi(false); cerrarFormularioActualizando(setFormularioDiagnosticoRiAbierto); }} />
         </AuthenticatedLayout>
     );
 }

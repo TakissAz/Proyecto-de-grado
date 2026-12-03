@@ -2,8 +2,8 @@
 
 namespace App\Services\Nutricion;
 
-use App\Models\PlanAlimentario;
 use App\Models\Paciente;
+use App\Models\PlanAlimentario;
 use App\Models\Receta;
 use App\Models\RecomendacionNutricionalExperta;
 use App\Models\User;
@@ -34,7 +34,8 @@ class GeneradorPlanSemanalService
     public function __construct(
         private readonly CalculadoraTotalesPlanAlimentarioService $calculadora,
         private readonly ClasificadorRecetasSistemaExpertoService $clasificadorRecetas,
-        private readonly ContextoAjustePlanService $contextoAjusteService
+        private readonly ContextoAjustePlanService $contextoAjusteService,
+        private readonly DisponibilidadHorariaPacienteService $disponibilidadHorariaService,
     ) {}
 
     public function generarDesdeRecomendacion(
@@ -54,6 +55,9 @@ class GeneradorPlanSemanalService
             : CarbonImmutable::tomorrow();
         $objetivos = $this->objetivosNutricionales($recomendacion);
         $paciente = Paciente::query()->find($recomendacion->id_paciente);
+        $horariosDisponibles = $paciente
+            ? $this->disponibilidadHorariaService->mapa($paciente)
+            : collect();
         $contextoAjuste = is_array($opciones['contexto_ajuste'] ?? null)
             ? $opciones['contexto_ajuste']
             : ($paciente ? $this->contextoAjusteService->construirParaPaciente($paciente) : []);
@@ -74,7 +78,8 @@ class GeneradorPlanSemanalService
             $fechaInicio,
             $objetivos,
             $recetasPorTipo,
-            $contextoAjuste
+            $contextoAjuste,
+            $horariosDisponibles
         ): PlanAlimentario {
             $usadasPorTipo = array_fill_keys(array_keys(self::TIEMPOS), []);
             $ultimaRecetaPorTipo = array_fill_keys(array_keys(self::TIEMPOS), null);
@@ -112,7 +117,12 @@ class GeneradorPlanSemanalService
                 foreach (self::TIEMPOS as $tipo => $configuracion) {
                     $comida = $dia->comidas()->create([
                         'tipo_comida' => $tipo,
-                        'hora_sugerida' => $configuracion['hora'],
+                        'hora_sugerida' => $this->disponibilidadHorariaService->horaSugerida(
+                            $horariosDisponibles,
+                            $fechaDia->dayOfWeekIso,
+                            $tipo,
+                            $configuracion['hora']
+                        ),
                         'nombre_comida' => Str::headline($tipo),
                         'orden' => $configuracion['orden'],
                         'estado' => 'activo',
@@ -302,12 +312,16 @@ class GeneradorPlanSemanalService
         $noConsecutivas = $viables->filter(
             fn (array $r): bool => $ultimaRecetaPorTipo !== $r['receta']->getKey()
         );
-        if ($noConsecutivas->isNotEmpty()) $viables = $noConsecutivas;
+        if ($noConsecutivas->isNotEmpty()) {
+            $viables = $noConsecutivas;
+        }
 
         $noUsadasHoy = $viables->filter(
             fn (array $r): bool => ! in_array($r['receta']->getKey(), $recetasUsadasEnDia, true)
         );
-        if ($noUsadasHoy->isNotEmpty()) $viables = $noUsadasHoy;
+        if ($noUsadasHoy->isNotEmpty()) {
+            $viables = $noUsadasHoy;
+        }
 
         // Si todas las alternativas ya se usaron dos veces, se permite repetir
         // la menos utilizada conservando el orden experto y calórico.
@@ -320,10 +334,18 @@ class GeneradorPlanSemanalService
             $id = $receta->getKey();
             $usos = count(array_filter($usadasPorTipo, fn (int $usada): bool => $usada === $id));
             $ajustado = (float) ($resultado['puntaje_hibrido'] ?? $resultado['puntaje']);
-            if ($usos === 1) $ajustado -= 15;
-            if ($usos >= 2) $ajustado -= 50;
-            if ($ultimaRecetaPorTipo === $id) $ajustado -= 100;
-            if (in_array($id, $recetasUsadasEnDia, true)) $ajustado -= 100;
+            if ($usos === 1) {
+                $ajustado -= 15;
+            }
+            if ($usos >= 2) {
+                $ajustado -= 50;
+            }
+            if ($ultimaRecetaPorTipo === $id) {
+                $ajustado -= 100;
+            }
+            if (in_array($id, $recetasUsadasEnDia, true)) {
+                $ajustado -= 100;
+            }
 
             $proteina = $this->proteinaPrincipal($receta);
             if (in_array($tipo, ['almuerzo', 'cena'], true)
@@ -354,7 +376,10 @@ class GeneradorPlanSemanalService
 
         return $evaluadas->sort(function (array $a, array $b) use ($objetivosComida): int {
             $porPuntaje = $b['puntaje_balanceado'] <=> $a['puntaje_balanceado'];
-            if ($porPuntaje !== 0) return $porPuntaje;
+            if ($porPuntaje !== 0) {
+                return $porPuntaje;
+            }
+
             return abs((float) $a['receta']->calorias_totales - (float) $objetivosComida['calorias'])
                 <=> abs((float) $b['receta']->calorias_totales - (float) $objetivosComida['calorias']);
         })->first();
@@ -372,7 +397,9 @@ class GeneradorPlanSemanalService
 
         foreach ($campos as $objetivo => $campoReceta) {
             $meta = (float) ($objetivos[$objetivo] ?? 0);
-            if ($meta <= 0) continue;
+            if ($meta <= 0) {
+                continue;
+            }
 
             $proyectado = (float) $receta->{$campoReceta} * $factor;
             // Se limita cada diferencia para que un dato atípico no anule por
@@ -419,7 +446,9 @@ class GeneradorPlanSemanalService
         ])));
 
         foreach (['pollo', 'pescado', 'atun', 'huevo', 'carne', 'lentejas', 'garbanzos', 'queso', 'yogur'] as $proteina) {
-            if (str_contains($texto, $proteina)) return $proteina;
+            if (str_contains($texto, $proteina)) {
+                return $proteina;
+            }
         }
 
         return null;

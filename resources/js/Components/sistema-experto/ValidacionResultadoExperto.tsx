@@ -31,13 +31,11 @@ export default function ValidacionResultadoExperto({
     const [observacion, setObservacion] = useState(observacionActual ?? '');
     const [procesando, setProcesando] = useState<'aprobado' | 'rechazado' | null>(null);
     const [mensaje, setMensaje] = useState<string | null>(null);
-    const [esError, setEsError] = useState(false);
     const resuelta = ['aprobado', 'validado', 'rechazado'].includes(estadoActual ?? '');
 
     const validar = async (estado: 'aprobado' | 'rechazado') => {
         setProcesando(estado);
         setMensaje(null);
-        setEsError(false);
 
         try {
             const respuesta = await axios.post<RespuestaValidacion>(url, {
@@ -46,15 +44,11 @@ export default function ValidacionResultadoExperto({
             }, {
                 headers: { Accept: 'application/json' },
             });
-            setMensaje(estado === 'aprobado'
-                ? 'Resultado experto aprobado correctamente.'
-                : 'Resultado experto rechazado correctamente.');
             onSuccess?.(respuesta.data.data);
             if (estado === 'rechazado') onRejected?.();
         } catch (error) {
             const axiosError = error as AxiosError<RespuestaValidacion>;
             setMensaje(axiosError.response?.data?.message ?? 'No se pudo validar el resultado experto.');
-            setEsError(true);
         } finally {
             setProcesando(null);
         }
@@ -131,12 +125,7 @@ export default function ValidacionResultadoExperto({
 
             {/* Mensaje feedback */}
             {mensaje && (
-                <div className={clsx(
-                    'rounded-xl px-3.5 py-2.5 text-[11.5px]',
-                    esError
-                        ? 'border border-category-fruits/20 bg-category-fruits/5 text-category-fruits'
-                        : 'border border-brand-green/20 bg-brand-green/5 text-brand-green-dark dark:text-brand-green',
-                )} role="status">
+                <div className="rounded-xl border border-category-fruits/20 bg-category-fruits/5 px-3.5 py-2.5 text-[11.5px] text-category-fruits" role="alert">
                     {mensaje}
                 </div>
             )}

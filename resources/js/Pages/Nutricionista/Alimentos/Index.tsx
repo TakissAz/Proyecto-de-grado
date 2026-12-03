@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import clsx from 'clsx';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Alerta from '@/Components/ui/alerta';
@@ -8,6 +8,7 @@ import { Badge } from '@/Components/ui/badge';
 import EstadoPill from '@/Components/ui/estado-pill';
 import type { PageProps } from '@/types';
 import { Plus, Search, X, SquarePen, CheckCircle2, Filter, ChevronLeft, ChevronRight, Leaf, Wheat, Apple, Fish, Milk, Drumstick, PackageOpen } from 'lucide-react';
+import { visitaSuave } from '@/Config/inertia';
 
 export interface AlimentoRow {
   id_alimento: number;
@@ -114,32 +115,17 @@ export default function Index({ alimentos, filtros, flash }: Props) {
     if (buscarRef.current) params.set('buscar', buscarRef.current);
     if (estadoRef.current) params.set('estado', estadoRef.current);
     params.set('page', String(pagina));
-    window.location.href = `/nutricionista/alimentos?${params.toString()}`;
+    router.get('/nutricionista/alimentos', Object.fromEntries(params.entries()), visitaSuave);
   }
 
   function limpiarFiltros() {
     setBuscar('');
     setEstado('');
-    window.location.href = '/nutricionista/alimentos';
+    router.get('/nutricionista/alimentos', {}, visitaSuave);
   }
 
   function cambiarEstado(idAlimento: number, accion: 'activar' | 'inactivar') {
-    const form = document.createElement('form');
-    form.method = 'POST';
-    form.action = `/nutricionista/alimentos/${idAlimento}/${accion}`;
-    form.style.display = 'none';
-
-    const csrf = document.createElement('input');
-    csrf.name = '_token';
-    csrf.value = (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement)?.content ?? '';
-
-    const method = document.createElement('input');
-    method.name = '_method';
-    method.value = 'PATCH';
-
-    form.append(csrf, method);
-    document.body.appendChild(form);
-    form.submit();
+    router.patch(`/nutricionista/alimentos/${idAlimento}/${accion}`, {}, visitaSuave);
   }
 
   return (
@@ -147,7 +133,6 @@ export default function Index({ alimentos, filtros, flash }: Props) {
       <Head title="Alimentos - Nutricionista" />
 
       <div className="space-y-5">
-        {flash?.success && <Alerta tipo="success">{flash.success}</Alerta>}
         {flash?.error && <Alerta tipo="error">{flash.error}</Alerta>}
 
         <section

@@ -3,13 +3,14 @@ import { Calculator, CheckCircle2, RefreshCw, Info, Activity, BookOpen, AlertTri
 import { useState } from 'react';
 import { Boton } from '@/Components/ui/boton';
 import clsx from 'clsx';
-import { etiqueta, type Registro, type RequerimientoNutricional } from '../tipos';
+import { etiqueta, type EstadoRecalculoRequerimiento, type Registro, type RequerimientoNutricional } from '../tipos';
 
 interface Props {
     pacienteId: number;
     requerimiento: RequerimientoNutricional | null;
     evaluacion: Registro | null;
     objetivo: Registro | null;
+    estadoRecalculo: EstadoRecalculoRequerimiento;
 }
 
 const num = (v: number, d = 1) => new Intl.NumberFormat('es-BO', { minimumFractionDigits: d, maximumFractionDigits: d }).format(v);
@@ -21,18 +22,12 @@ const resultadoLegible = (resultado?: Record<string, number | string>) => {
     return Object.entries(resultado).map(([clave, valor]) => `${nombres[clave] ?? etiqueta(clave)}: ${valor}${clave.includes('porcentaje') ? '%' : clave.includes('calor') || clave === 'ajuste_calorico' ? ' kcal' : clave === 'fibra_diaria' ? ' g' : ''}`).join(' · ');
 };
 
-export default function TarjetaRequerimientoNutricional({ pacienteId, requerimiento, evaluacion, objetivo }: Props) {
+export default function TarjetaRequerimientoNutricional({ pacienteId, requerimiento, evaluacion, objetivo, estadoRecalculo }: Props) {
     const [procesando, setProcesando] = useState(false);
     const faltaEvaluacion = !evaluacion;
     const faltaPesoTalla = Boolean(evaluacion && (evaluacion.peso == null || evaluacion.talla == null));
-    const motivosRecalculo = requerimiento && evaluacion ? [
-        Number(evaluacion.id_evaluacion_nutricional) !== Number(requerimiento.id_evaluacion_nutricional) ? 'Existe una evaluación nutricional más reciente' : null,
-        Math.abs(Number(evaluacion.peso) - Number(requerimiento.peso_referencia)) > 0.001 ? `El peso cambió de ${num(requerimiento.peso_referencia)} a ${num(Number(evaluacion.peso))} kg` : null,
-        Math.abs(Number(evaluacion.talla) - Number(requerimiento.talla_referencia)) > 0.001 ? `La talla cambió de ${num(requerimiento.talla_referencia, 2)} a ${num(Number(evaluacion.talla), 2)} m` : null,
-        String(evaluacion.nivel_actividad ?? '') !== String(requerimiento.nivel_actividad ?? '') ? `El nivel de actividad cambió a ${etiqueta(evaluacion.nivel_actividad)}` : null,
-        objetivo?.id_objetivo_nutricional && Number(objetivo.id_objetivo_nutricional) !== Number(requerimiento.id_objetivo_nutricional) ? 'Cambió el criterio nutricional utilizado por las reglas' : null,
-    ].filter((motivo): motivo is string => Boolean(motivo)) : [];
-    const requiereRecalculo = motivosRecalculo.length > 0;
+    const motivosRecalculo = requerimiento ? estadoRecalculo.motivos : [];
+    const requiereRecalculo = requerimiento ? estadoRecalculo.requiere_recalculo : false;
 
     const calcular = () => {
         if (faltaEvaluacion || faltaPesoTalla) return;
@@ -144,9 +139,18 @@ export default function TarjetaRequerimientoNutricional({ pacienteId, requerimie
             )}
 
             {requiereRecalculo && (
-                <div className="rounded-xl border border-brand-orange/25 bg-brand-orange/[0.055] px-3.5 py-3 dark:bg-brand-orange/[0.07]">
-                    <div className="flex items-start gap-2"><AlertTriangle size={15} className="mt-0.5 shrink-0 text-brand-orange"/><div><p className="text-[11px] font-bold text-ink dark:text-ink-dark">El cálculo necesita actualización</p><ul className="mt-1 space-y-0.5 text-[10px] text-ink-muted dark:text-ink-muted-dark">{motivosRecalculo.map(motivo => <li key={motivo}>• {motivo}</li>)}</ul></div></div>
-                </div>
+                <section className="rounded-xl border border-brand-orange/30 bg-brand-orange/[0.055] p-3.5 dark:bg-brand-orange/[0.07]">
+                    <div className="flex items-start gap-2.5">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand-orange/15 text-brand-orange"><AlertTriangle size={14}/></span>
+                        <div>
+                            <p className="text-[11.5px] font-bold text-ink dark:text-ink-dark">Hay datos clínicos que requieren recalcular</p>
+                            <p className="mt-0.5 text-[10px] leading-relaxed text-ink-muted dark:text-ink-muted-dark">El resultado vigente se conserva en el historial; la nueva estimación usará los datos actuales.</p>
+                        </div>
+                    </div>
+                    <ul className="mt-3 space-y-1.5 border-t border-brand-orange/15 pt-2.5 text-[10px] text-ink-muted dark:text-ink-muted-dark">
+                        {motivosRecalculo.map(motivo => <li key={motivo} className="flex gap-1.5"><span className="text-brand-orange">•</span><span>{motivo}</span></li>)}
+                    </ul>
+                </section>
             )}
 
             <div className="flex flex-wrap items-center justify-between gap-3">

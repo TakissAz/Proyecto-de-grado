@@ -18,7 +18,11 @@ class PersistenciaDiagnosticoExpertoService
             $this->trazabilidad($diagnostico->estado_validacion_experta, $trazabilidad),
             [
                 'diagnostico_confirmado' => $resultado['diagnostico_confirmado'] ?? false,
-                'fenotipo_pmos' => $resultado['fenotipo_pmos'] ?? null,
+                // El motor devuelve null cuando no hay un fenotipo de PMOS. La
+                // columna es obligatoria, por lo que se conserva un valor
+                // clínicamente explícito en vez de provocar un error al guardar.
+                'fenotipo_pmos' => $resultado['fenotipo_pmos'] ?? 'no_clasificado',
+                'criterios_rotterdam_cumplidos' => $resultado['criterios_cumplidos'] ?? [],
                 'total_criterios_rotterdam' => $resultado['total_criterios_rotterdam'] ?? 0,
                 'conclusion_medica' => $resultado['conclusion'] ?? null,
             ]

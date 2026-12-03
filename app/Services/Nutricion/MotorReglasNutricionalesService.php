@@ -28,34 +28,34 @@ class MotorReglasNutricionalesService
         ];
 
         foreach ($reglas as $tipo => $reglasDelTipo) {
-            $regla = $this->seleccionarRegla($reglasDelTipo, $hechos);
+            $reglasAplicables = $tipo === 'orientacion_clinica'
+                ? $reglasDelTipo->filter(fn (ReglaNutricional $regla) => $regla->aplica($hechos))
+                : collect([$this->seleccionarRegla($reglasDelTipo, $hechos)])->filter();
 
-            if (! $regla) {
-                continue;
-            }
+            foreach ($reglasAplicables as $regla) {
+                foreach ($regla->resultado as $clave => $valor) {
+                    if ($clave === 'observacion') {
+                        $resultado['observaciones'][] = $valor;
+                        continue;
+                    }
 
-            foreach ($regla->resultado as $clave => $valor) {
-                if ($clave === 'observacion') {
-                    $resultado['observaciones'][] = $valor;
-                    continue;
+                    $resultado[$clave] = $valor;
                 }
 
-                $resultado[$clave] = $valor;
+                $resultado['reglas_aplicadas'][] = [
+                    'id_regla_nutricional' => $regla->id_regla_nutricional,
+                    'codigo' => $regla->codigo,
+                    'nombre' => $regla->nombre,
+                    'tipo_regla' => $tipo,
+                    'prioridad' => $regla->prioridad,
+                    'descripcion' => $regla->descripcion,
+                    'fuente' => $regla->fuente,
+                    'condicion_campo' => $regla->condicion_campo,
+                    'condicion_operador' => $regla->condicion_operador,
+                    'condicion_valor' => $regla->condicion_valor,
+                    'resultado' => $regla->resultado,
+                ];
             }
-
-            $resultado['reglas_aplicadas'][] = [
-                'id_regla_nutricional' => $regla->id_regla_nutricional,
-                'codigo' => $regla->codigo,
-                'nombre' => $regla->nombre,
-                'tipo_regla' => $tipo,
-                'prioridad' => $regla->prioridad,
-                'descripcion' => $regla->descripcion,
-                'fuente' => $regla->fuente,
-                'condicion_campo' => $regla->condicion_campo,
-                'condicion_operador' => $regla->condicion_operador,
-                'condicion_valor' => $regla->condicion_valor,
-                'resultado' => $regla->resultado,
-            ];
         }
 
         return $resultado;

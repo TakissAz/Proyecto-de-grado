@@ -1,63 +1,76 @@
-﻿<?php
+<?php
 
 use App\Http\Controllers\Admin\AuditoriaPacienteController;
-use App\Http\Controllers\Admin\PacienteController as AdminPacienteController;
-use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\DashboardAdminController;
-use App\Http\Controllers\Admin\RespaldoBaseDatosController;
 use App\Http\Controllers\Admin\LogAccesoController;
+use App\Http\Controllers\Admin\ReporteAdministracionPdfController;
+use App\Http\Controllers\Admin\PacienteController as AdminPacienteController;
+use App\Http\Controllers\Admin\RespaldoBaseDatosController;
+use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Endocrinologo\AntecedentesEndocrinoMetabolicosController;
+use App\Http\Controllers\Endocrinologo\CitaController as EndocrinologoCitaController;
 use App\Http\Controllers\Endocrinologo\ConsultaEndocrinologicaController;
+use App\Http\Controllers\Endocrinologo\DashboardController as EndocrinologoDashboardController;
+use App\Http\Controllers\Endocrinologo\DerivacionNutricionalController;
 use App\Http\Controllers\Endocrinologo\DiagnosticoPmosController;
 use App\Http\Controllers\Endocrinologo\DiagnosticoResistenciaInsulinaController;
 use App\Http\Controllers\Endocrinologo\EcografiaController;
 use App\Http\Controllers\Endocrinologo\EvaluacionFisicaController;
 use App\Http\Controllers\Endocrinologo\HiperandrogenismoController;
 use App\Http\Controllers\Endocrinologo\HistoriaMenstrualController;
-use App\Http\Controllers\Endocrinologo\ReporteHistoriaMenstrualPdfController;
-use App\Http\Controllers\Endocrinologo\ReporteHiperandrogenismoPdfController;
-use App\Http\Controllers\Endocrinologo\ReporteAntecedentesPdfController;
-use App\Http\Controllers\Endocrinologo\ReporteEvaluacionFisicaPdfController;
-use App\Http\Controllers\Endocrinologo\ReporteLaboratoriosPdfController;
-use App\Http\Controllers\Endocrinologo\ReporteEcografiaPdfController;
 use App\Http\Controllers\Endocrinologo\LaboratoriosController;
 use App\Http\Controllers\Endocrinologo\PacienteController as EndocrinologoPacienteController;
+use App\Http\Controllers\Endocrinologo\ReporteAntecedentesPdfController;
 use App\Http\Controllers\Endocrinologo\ReporteDiagnosticoController;
-use App\Http\Controllers\ProfileController;
-use App\Http\Controllers\Paciente\DashboardController as PacienteDashboardController;
-use App\Http\Controllers\Paciente\SeguimientoComidaController;
-use App\Http\Controllers\Paciente\SeguimientoSintomasController;
-use App\Http\Controllers\Paciente\RetroalimentacionPacienteController as PacienteRetroalimentacionController;
-use App\Http\Controllers\Paciente\PlanPacientePdfController;
-use App\Http\Controllers\Paciente\MiPerfilController;
+use App\Http\Controllers\Endocrinologo\ReporteEcografiaPdfController;
+use App\Http\Controllers\Endocrinologo\ReporteEvaluacionFisicaPdfController;
+use App\Http\Controllers\Endocrinologo\ReporteHiperandrogenismoPdfController;
+use App\Http\Controllers\Endocrinologo\ReporteHistoriaMenstrualPdfController;
+use App\Http\Controllers\Endocrinologo\ReporteLaboratoriosPdfController;
+use App\Http\Controllers\Notificaciones\NotificacionInternaController;
 use App\Http\Controllers\Nutricionista\AlimentoBusquedaController;
 use App\Http\Controllers\Nutricionista\AlimentoController as NutricionistaAlimentoController;
+use App\Http\Controllers\Nutricionista\CicloPlanAlimentarioController;
+use App\Http\Controllers\Nutricionista\CitaController as NutricionistaCitaController;
+use App\Http\Controllers\Nutricionista\CopilotoNutricionalController;
+use App\Http\Controllers\Nutricionista\DashboardController as NutricionistaDashboardController;
+use App\Http\Controllers\Nutricionista\DerivacionesNutricionalesController;
+use App\Http\Controllers\Nutricionista\DisponibilidadHorariaController as NutricionistaDisponibilidadHorariaController;
 use App\Http\Controllers\Nutricionista\PacienteController as NutricionistaPacienteController;
 use App\Http\Controllers\Nutricionista\PerfilNutricionalController;
 use App\Http\Controllers\Nutricionista\PlanAlimentarioController;
+use App\Http\Controllers\Nutricionista\ProgresoPacientesController;
+use App\Http\Controllers\Nutricionista\RecetaController as NutricionistaRecetaController;
 use App\Http\Controllers\Nutricionista\RecomendacionNutricionalExpertaController;
-use App\Http\Controllers\Nutricionista\ReportePlanAlimentarioPdfController;
-use App\Http\Controllers\Nutricionista\ReporteSeguimientoEvolucionPdfController;
+use App\Http\Controllers\Nutricionista\ReglaNutricionalController;
+use App\Http\Controllers\Nutricionista\ReporteAdherenciaPacientesPdfController;
 use App\Http\Controllers\Nutricionista\ReporteAjusteSiguientePlanPdfController;
 use App\Http\Controllers\Nutricionista\ReporteCambiosPlanPdfController;
-use App\Http\Controllers\Nutricionista\CicloPlanAlimentarioController;
-use App\Http\Controllers\Nutricionista\CopilotoNutricionalController;
-use App\Http\Controllers\Nutricionista\RecetaController as NutricionistaRecetaController;
-use App\Http\Controllers\Nutricionista\ReglaNutricionalController;
+use App\Http\Controllers\Nutricionista\ReporteHistorialNutricionalPdfController;
+use App\Http\Controllers\Nutricionista\ReporteHistorialPlanesPdfController;
+use App\Http\Controllers\Nutricionista\ReportePlanAlimentarioPdfController;
+use App\Http\Controllers\Nutricionista\ReporteSeguimientoEvolucionPdfController;
+use App\Http\Controllers\Nutricionista\ReportesPacientesController;
 use App\Http\Controllers\Nutricionista\RetroalimentacionPacienteController as NutricionistaRetroalimentacionController;
-use App\Http\Controllers\Endocrinologo\CitaController as EndocrinologoCitaController;
-use App\Http\Controllers\Endocrinologo\DashboardController as EndocrinologoDashboardController;
+use App\Http\Controllers\Nutricionista\VigenciaPlanesController;
+use App\Http\Controllers\Paciente\DashboardController as PacienteDashboardController;
+use App\Http\Controllers\Paciente\DisponibilidadHorariaController as PacienteDisponibilidadHorariaController;
+use App\Http\Controllers\Paciente\ListaComprasPacientePdfController;
+use App\Http\Controllers\Paciente\MensajeNutricionistaController;
+use App\Http\Controllers\Paciente\MiPerfilController;
+use App\Http\Controllers\Paciente\PlanPacientePdfController;
+use App\Http\Controllers\Paciente\ReporteProgresoPacientePdfController;
+use App\Http\Controllers\Paciente\ReporteSintomasPacientePdfController;
+use App\Http\Controllers\Paciente\RetroalimentacionPacienteController as PacienteRetroalimentacionController;
+use App\Http\Controllers\Paciente\SeguimientoComidaController;
+use App\Http\Controllers\Paciente\SeguimientoSintomasController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SistemaExperto\EjecutarSistemaExpertoController;
 use App\Http\Controllers\SistemaExperto\ValidarResultadoExpertoController;
-use App\Http\Controllers\Nutricionista\CitaController as NutricionistaCitaController;
-use App\Http\Controllers\Nutricionista\DashboardController as NutricionistaDashboardController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
-use App\Http\Controllers\Endocrinologo\DerivacionNutricionalController;
-use App\Http\Controllers\Nutricionista\DerivacionesNutricionalesController;
-use App\Http\Controllers\Notificaciones\NotificacionInternaController;
 
 Route::get('/', function () {
     return Inertia::render('Welcome', [
@@ -117,7 +130,13 @@ Route::middleware(['auth', 'verified', 'role:administrador'])
         Route::get('/dashboard', DashboardAdminController::class)->name('dashboard');
         Route::get('/base-datos', [RespaldoBaseDatosController::class, 'index'])->name('base-datos.index');
         Route::get('/base-datos/respaldo', [RespaldoBaseDatosController::class, 'descargar'])->name('base-datos.respaldo');
+        Route::get('/base-datos/respaldos/{respaldo}/descargar', [RespaldoBaseDatosController::class, 'descargarArchivo'])->name('base-datos.respaldos.descargar');
         Route::get('/logs-acceso', [LogAccesoController::class, 'index'])->name('logs-acceso.index');
+        Route::get('/reportes/usuarios', [ReporteAdministracionPdfController::class, 'usuarios'])->name('reportes.usuarios.pdf');
+        Route::get('/reportes/pacientes', [ReporteAdministracionPdfController::class, 'pacientes'])->name('reportes.pacientes.pdf');
+        Route::get('/reportes/auditoria-pacientes', [ReporteAdministracionPdfController::class, 'auditoria'])->name('reportes.auditoria-pacientes.pdf');
+        Route::get('/reportes/actividad-pacientes', [ReporteAdministracionPdfController::class, 'actividad'])->name('reportes.actividad-pacientes.pdf');
+        Route::get('/reportes/logs-acceso', [ReporteAdministracionPdfController::class, 'accesos'])->name('reportes.logs-acceso.pdf');
 
         Route::resource('users', UserController::class)
             ->except(['show', 'destroy']);
@@ -167,10 +186,10 @@ Route::middleware(['auth', 'role:nutricionista'])
             Route::post('/derivaciones/{derivacion}/atendida', [DerivacionesNutricionalesController::class, 'marcarAtendida'])->name('derivaciones.atendida');
         });
         Route::get('/dashboard', NutricionistaDashboardController::class)->name('dashboard');
-        Route::get('/progreso', \App\Http\Controllers\Nutricionista\ProgresoPacientesController::class)->name('progreso');
-        Route::get('/vigencia-planes', \App\Http\Controllers\Nutricionista\VigenciaPlanesController::class)->name('vigencia-planes');
-        Route::get('/reportes', \App\Http\Controllers\Nutricionista\ReportesPacientesController::class)->name('reportes.index');
-        Route::get('/reportes/adherencia-pdf', \App\Http\Controllers\Nutricionista\ReporteAdherenciaPacientesPdfController::class)->name('reportes.adherencia.pdf');
+        Route::get('/progreso', ProgresoPacientesController::class)->name('progreso');
+        Route::get('/vigencia-planes', VigenciaPlanesController::class)->name('vigencia-planes');
+        Route::get('/reportes', ReportesPacientesController::class)->name('reportes.index');
+        Route::get('/reportes/adherencia-pdf', ReporteAdherenciaPacientesPdfController::class)->name('reportes.adherencia.pdf');
 
         Route::get('pacientes', [NutricionistaPacienteController::class, 'index'])
             ->name('pacientes.index');
@@ -221,7 +240,9 @@ Route::middleware(['auth', 'role:nutricionista'])
             Route::post('pacientes/{paciente}/retroalimentaciones', [NutricionistaRetroalimentacionController::class, 'store'])
                 ->name('pacientes.retroalimentaciones.store');
             Route::get('pacientes/{paciente}/planes-alimentarios', [PlanAlimentarioController::class, 'index'])->name('planes.index');
-            Route::get('pacientes/{paciente}/planes-alimentarios/historial/reporte-pdf', \App\Http\Controllers\Nutricionista\ReporteHistorialPlanesPdfController::class)
+            Route::put('pacientes/{paciente}/disponibilidad-horaria', [NutricionistaDisponibilidadHorariaController::class, 'update'])
+                ->name('pacientes.disponibilidad-horaria.update');
+            Route::get('pacientes/{paciente}/planes-alimentarios/historial/reporte-pdf', ReporteHistorialPlanesPdfController::class)
                 ->name('pacientes.planes-alimentarios.historial.reporte-pdf');
             Route::post('pacientes/{paciente}/planes-alimentarios/manual', [PlanAlimentarioController::class, 'crearManual'])->name('planes.crear-manual');
             Route::post('recomendaciones-expertas/{recomendacion}/generar-plan', [PlanAlimentarioController::class, 'generarDesdeRecomendacion'])->name('planes.generar-desde-recomendacion');
@@ -249,7 +270,7 @@ Route::middleware(['auth', 'role:nutricionista'])
         Route::get('pacientes/{paciente}/perfil-nutricional/restricciones/historial', [PerfilNutricionalController::class, 'historialRestricciones'])->name('pacientes.perfil-nutricional.restricciones.historial');
         Route::get('pacientes/{paciente}/perfil-nutricional/requerimientos/historial', [PerfilNutricionalController::class, 'historialRequerimientos'])->name('pacientes.perfil-nutricional.requerimientos.historial');
         Route::get('pacientes/{paciente}/perfil-nutricional/objetivos/historial', [PerfilNutricionalController::class, 'historialObjetivos'])->name('pacientes.perfil-nutricional.objetivos.historial');
-        Route::get('pacientes/{paciente}/perfil-nutricional/historial/{tipo}/reporte-pdf', \App\Http\Controllers\Nutricionista\ReporteHistorialNutricionalPdfController::class)
+        Route::get('pacientes/{paciente}/perfil-nutricional/historial/{tipo}/reporte-pdf', ReporteHistorialNutricionalPdfController::class)
             ->middleware('verified')->name('pacientes.perfil-nutricional.historial.reporte-pdf');
 
         // Alimentos
@@ -337,6 +358,8 @@ Route::middleware(['auth', 'role:endocrinologo'])
         // Perfil clínico completo
         Route::get('pacientes/{paciente}/perfil-clinico', [EndocrinologoPacienteController::class, 'perfilClinico'])
             ->name('pacientes.perfil-clinico');
+        Route::get('pacientes/{paciente}/diagnosticos/historial', [EndocrinologoPacienteController::class, 'historialDiagnosticos'])
+            ->name('pacientes.diagnosticos.historial');
 
         // Consultas endocrinológicas
         Route::post('pacientes/{paciente}/consultas', [ConsultaEndocrinologicaController::class, 'store'])
@@ -464,9 +487,13 @@ Route::middleware(['auth', 'role:endocrinologo'])
 
             Route::get('pacientes/{paciente}/diagnostico/pmos/reporte-pdf', [ReporteDiagnosticoController::class, 'generarPmos'])
                 ->name('pacientes.diagnostico.pmos.reporte-pdf');
+            Route::get('pacientes/{paciente}/diagnostico/pmos/{diagnostico}/reporte-pdf', [ReporteDiagnosticoController::class, 'generarPmosVersion'])
+                ->name('pacientes.diagnostico.pmos.version.reporte-pdf');
 
             Route::get('pacientes/{paciente}/diagnostico/resistencia-insulina/reporte-pdf', [ReporteDiagnosticoController::class, 'generarResistenciaInsulina'])
                 ->name('pacientes.diagnostico.ri.reporte-pdf');
+            Route::get('pacientes/{paciente}/diagnostico/resistencia-insulina/{diagnosticoRi}/reporte-pdf', [ReporteDiagnosticoController::class, 'generarResistenciaInsulinaVersion'])
+                ->name('pacientes.diagnostico.ri.version.reporte-pdf');
         });
 
         // Citas
@@ -490,14 +517,18 @@ Route::middleware(['auth', 'role:paciente'])
         Route::get('/mi-perfil', [MiPerfilController::class, 'show'])->middleware('verified')->name('mi-perfil');
         Route::put('/mi-perfil', [MiPerfilController::class, 'update'])->middleware('verified')->name('mi-perfil.actualizar');
         Route::get('/mi-plan', [PacienteDashboardController::class, 'miPlan'])->name('mi-plan');
+        Route::put('/disponibilidad-horaria', [PacienteDisponibilidadHorariaController::class, 'update'])
+            ->middleware('verified')->name('disponibilidad-horaria.update');
         Route::get('/seguimiento', [PacienteDashboardController::class, 'seguimiento'])->name('seguimiento');
         Route::get('/progreso', [PacienteDashboardController::class, 'progreso'])->name('progreso');
-        Route::get('/progreso/reporte-pdf', \App\Http\Controllers\Paciente\ReporteProgresoPacientePdfController::class)
+        Route::get('/progreso/reporte-pdf', ReporteProgresoPacientePdfController::class)
             ->middleware('verified')->name('progreso.reporte-pdf');
         Route::get('/sintomas', [PacienteDashboardController::class, 'sintomas'])->name('sintomas');
-        Route::get('/sintomas/reporte-pdf', \App\Http\Controllers\Paciente\ReporteSintomasPacientePdfController::class)
+        Route::get('/sintomas/reporte-pdf', ReporteSintomasPacientePdfController::class)
             ->middleware('verified')->name('sintomas.reporte-pdf');
         Route::get('/lista-compras', [PacienteDashboardController::class, 'listaCompras'])->name('lista-compras');
+        Route::get('/lista-compras/reporte-pdf', ListaComprasPacientePdfController::class)
+            ->middleware('verified')->name('lista-compras.reporte-pdf');
         Route::get('/orientacion', [PacienteDashboardController::class, 'orientacion'])->name('orientacion');
         Route::get('/historial', [PacienteDashboardController::class, 'historial'])->name('historial');
         Route::get('/citas', [PacienteDashboardController::class, 'citas'])->name('citas');
@@ -510,7 +541,7 @@ Route::middleware(['auth', 'role:paciente'])
             ->middleware('verified')->name('seguimiento-sintomas.guardar');
         Route::post('/retroalimentaciones/{retroalimentacion}/marcar-leida', [PacienteRetroalimentacionController::class, 'marcarLeida'])
             ->middleware('verified')->name('retroalimentaciones.marcar-leida');
-        Route::post('/mensajes-nutricionista', [\App\Http\Controllers\Paciente\MensajeNutricionistaController::class, 'store'])
+        Route::post('/mensajes-nutricionista', [MensajeNutricionistaController::class, 'store'])
             ->middleware('verified')->name('mensajes-nutricionista.store');
     });
 

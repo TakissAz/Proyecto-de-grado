@@ -3,8 +3,9 @@ import type { CitasPaciente } from '@/Components/paciente/CitasPacienteCard';
 import type { Progreso } from '@/Components/paciente/ProgresoPacienteCard';
 import type { RetroalimentacionesPaciente } from '@/Components/paciente/RetroalimentacionesNutricionistaCard';
 import type { SeguimientoSintomas } from '@/Components/paciente/SeguimientoSintomasCard';
+import type { DisponibilidadHorariaResumen } from '@/Components/horarios/DisponibilidadHorariaSemanal';
 import { Head, Link, usePage } from '@inertiajs/react';
-import { Activity, AlertTriangle, Bell, CalendarDays, CheckCircle2, ChevronRight, ClipboardCheck, Clock3, HeartPulse, MessageSquareText, Salad, ShoppingCart, Target, TrendingDown, TrendingUp } from 'lucide-react';
+import { Activity, AlertTriangle, Bell, CalendarClock, CalendarDays, CheckCircle2, ChevronRight, ClipboardCheck, Clock3, HeartPulse, MessageSquareText, Salad, ShoppingCart, Target, TrendingDown, TrendingUp } from 'lucide-react';
 import clsx from 'clsx';
 import RoleWelcomePreloader from '@/Components/ui/RoleWelcomePreloader';
 import type { PageProps } from '@/types';
@@ -14,7 +15,7 @@ type Comida = { id_comida_plan_alimentario: number; tipo_comida: string; hora_su
 type Dia = { numero_dia: number; nombre_dia: string; fecha: string | null; comidas: Comida[] };
 interface Plan { nombre_plan: string; estado_plan: string; fecha_inicio: string | null; fecha_fin: string | null; fecha_actual_bolivia: string; estado_periodo: 'vigente' | 'programado' | 'vencido'; numero_dia_actual: number | null; dias: Dia[] }
 interface Adherencia { comidas_totales: number; registradas: number; pendientes: number; porcentaje_adherencia: number }
-interface Props { paciente: { nombre: string } | null; planAlimentario: Plan | null; resumenAdherencia: Adherencia | null; progresoPaciente: Progreso | null; seguimientoSintomas: SeguimientoSintomas | null; citasPaciente: CitasPaciente | null; retroalimentaciones: RetroalimentacionesPaciente | null }
+interface Props { paciente: { nombre: string } | null; planAlimentario: Plan | null; resumenAdherencia: Adherencia | null; progresoPaciente: Progreso | null; seguimientoSintomas: SeguimientoSintomas | null; citasPaciente: CitasPaciente | null; retroalimentaciones: RetroalimentacionesPaciente | null; disponibilidadHoraria: DisponibilidadHorariaResumen }
 
 const etiqueta = (v?: string | null) => v?.replaceAll('_', ' ') ?? 'Sin registro';
 const numero = (v?: number | null, unidad = '') => v == null ? 'Sin dato' : `${Number(v).toLocaleString('es-BO', { maximumFractionDigits: 1 })}${unidad}`;
@@ -24,7 +25,7 @@ const fecha = (v?: string | null) => {
     return Number.isNaN(d.getTime()) ? v : d.toLocaleDateString('es-BO', { day: 'numeric', month: 'short', year: 'numeric' });
 };
 
-export default function Dashboard({ paciente, planAlimentario: plan, resumenAdherencia, progresoPaciente: progreso, seguimientoSintomas: sintomas, citasPaciente, retroalimentaciones }: Props) {
+export default function Dashboard({ paciente, planAlimentario: plan, resumenAdherencia, progresoPaciente: progreso, seguimientoSintomas: sintomas, citasPaciente, retroalimentaciones, disponibilidadHoraria }: Props) {
     const { auth } = usePage<PageProps>().props;
     const adherencia = resumenAdherencia?.porcentaje_adherencia ?? 0;
     const cita = citasPaciente?.proxima_cita;
@@ -59,6 +60,16 @@ export default function Dashboard({ paciente, planAlimentario: plan, resumenAdhe
                     </div>
                 </div>
             </header>
+
+            {paciente && !disponibilidadHoraria.completo && (
+                <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-brand-orange/25 bg-brand-orange/[0.055] p-4 dark:bg-brand-orange/[0.07]">
+                    <div className="flex items-start gap-3">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-orange/15 text-brand-orange"><CalendarClock size={19}/></div>
+                        <div><p className="text-[12px] font-bold text-ink dark:text-ink-dark">Cuéntanos cuándo puedes realizar tus comidas</p><p className="mt-0.5 text-[10.5px] text-ink-muted dark:text-ink-muted-dark">Completa tus rangos de lunes a domingo para que nutrición prepare un horario semanal compatible con tu rutina.</p></div>
+                    </div>
+                    <Link href={route('paciente.mi-plan')} className="inline-flex items-center gap-2 rounded-xl bg-brand-orange px-4 py-2.5 text-[10.5px] font-bold text-white transition hover:brightness-95">Configurar disponibilidad <ChevronRight size={13}/></Link>
+                </section>
+            )}
 
             {!paciente ? <div className="flex items-center gap-3 rounded-xl border border-brand-orange/20 bg-brand-orange/5 p-4"><AlertTriangle size={17} className="text-brand-orange"/><p className="text-[12px]">No se encontró un perfil de paciente vinculado a tu cuenta.</p></div> : <>
                 <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

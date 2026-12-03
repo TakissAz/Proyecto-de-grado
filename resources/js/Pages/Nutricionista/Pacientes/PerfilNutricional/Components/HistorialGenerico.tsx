@@ -129,6 +129,7 @@ export default function HistorialGenerico({ titulo, descripcion, icono: Icono, c
                                             <p className="text-[10.5px] text-ink-muted dark:text-ink-muted-dark leading-relaxed">{String(r.observaciones)}</p>
                                         </div>
                                     )}
+                                    {tipoHistorial === 'requerimientos' && <FuentesRequerimiento registro={r} />}
                                 </div>
                             </div>
                         ))}
@@ -141,6 +142,33 @@ export default function HistorialGenerico({ titulo, descripcion, icono: Icono, c
 
 function CampoFecha({ label, value, min, onChange }: { label:string; value:string; min?:string; onChange:(value:string)=>void }) {
     return <label className="block"><span className="mb-1.5 block text-[8.5px] font-bold uppercase tracking-[0.12em] text-ink-muted dark:text-ink-muted-dark">{label}</span><span className="relative block"><Calendar size={13} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-brand-green-dark dark:text-brand-green"/><input type="date" value={value} min={min} onChange={e=>onChange(e.target.value)} className="h-10 w-[150px] rounded-xl border border-surface-border bg-surface-card pl-9 pr-3 text-[10.5px] font-medium text-ink outline-none transition [color-scheme:light] hover:border-brand-green/40 focus:border-brand-green focus:ring-2 focus:ring-brand-green/10 dark:border-surface-border-dark dark:bg-surface-card-dark dark:text-ink-dark dark:[color-scheme:dark]"/></span></label>;
+}
+
+function FuentesRequerimiento({ registro }: { registro: Record<string, any> }) {
+    const evaluacion = registro.evaluacion_nutricional;
+    const objetivo = registro.objetivo_nutricional;
+    const responsable = registro.nutricionista?.name;
+
+    return (
+        <section className="mt-3 overflow-hidden rounded-xl border border-brand-green/15 dark:border-brand-green/20">
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-brand-green/[0.045] px-3 py-2 dark:bg-brand-green/[0.06]">
+                <div>
+                    <p className="text-[10px] font-bold text-ink dark:text-ink-dark">Datos de origen del cálculo</p>
+                    <p className="mt-0.5 text-[9px] text-ink-muted dark:text-ink-muted-dark">Valores reales conservados en este requerimiento.</p>
+                </div>
+                <span className="rounded-md bg-brand-green/10 px-2 py-1 text-[8.5px] font-bold text-brand-green-dark dark:text-brand-green">Cálculo #{registro.id_requerimiento_nutricional}</span>
+            </div>
+            <div className="grid gap-px bg-surface-border dark:bg-surface-border-dark sm:grid-cols-3">
+                <DatoOrigen etiqueta="Evaluación usada" valor={evaluacion ? `${formatearFecha(evaluacion.fecha_evaluacion)} · ${Number(registro.peso_referencia).toLocaleString('es-BO')} kg` : `Registro #${registro.id_evaluacion_nutricional}`} />
+                <DatoOrigen etiqueta="Objetivo aplicado" valor={objetivo?.objetivo_principal ? etiqueta(objetivo.objetivo_principal) : 'Sin objetivo definido'} />
+                <DatoOrigen etiqueta="Calculado por" valor={responsable || 'Sin responsable registrado'} />
+            </div>
+        </section>
+    );
+}
+
+function DatoOrigen({ etiqueta: titulo, valor }: { etiqueta: string; valor: string }) {
+    return <div className="bg-surface-card px-3 py-2.5 dark:bg-surface-card-dark"><p className="text-[8.5px] font-bold uppercase tracking-wider text-ink-muted dark:text-ink-muted-dark">{titulo}</p><p className="mt-1 text-[10.5px] font-semibold capitalize text-ink dark:text-ink-dark">{valor}</p></div>;
 }
 
 function ResumenVisual({ registros, campos, numericos, campoFecha, tipoHistorial }: { registros: Record<string, any>[]; campos: Campo[]; numericos: string[]; campoFecha: string; tipoHistorial: Props['tipoHistorial'] }) {

@@ -2,6 +2,7 @@ import { useForm } from '@inertiajs/react';
 import { X, Heart, Save, Plus, ThumbsUp, ThumbsDown, Salad, Flame, Sparkles, Cherry } from 'lucide-react';
 import { useEffect, useState, useRef } from 'react';
 import { Boton } from '@/Components/ui/boton';
+import PortalModal from '@/Components/ui/portal-modal';
 import clsx from 'clsx';
 import type { Registro } from '../../tipos';
 
@@ -12,13 +13,18 @@ interface Props {
     pacienteId: number;
 }
 
-const CAMPOS: { name: string; label: string; placeholder: string; icono: typeof Heart; color: string }[] = [
-    { name: 'alimentos_preferidos', label: 'Alimentos preferidos', placeholder: 'Escribe y presiona Enter...', icono: ThumbsUp, color: 'text-brand-green-dark dark:text-brand-green' },
-    { name: 'alimentos_no_preferidos', label: 'No preferidos', placeholder: 'Escribe y presiona Enter...', icono: ThumbsDown, color: 'text-category-fruits' },
-    { name: 'comidas_preferidas', label: 'Comidas preferidas', placeholder: 'Escribe y presiona Enter...', icono: Salad, color: 'text-category-dairy' },
-    { name: 'comidas_frecuentes', label: 'Comidas frecuentes', placeholder: 'Escribe y presiona Enter...', icono: Flame, color: 'text-brand-orange' },
-    { name: 'preparaciones_preferidas', label: 'Preparaciones', placeholder: 'Escribe y presiona Enter...', icono: Sparkles, color: 'text-info' },
-    { name: 'sabores_preferidos', label: 'Sabores preferidos', placeholder: 'Escribe y presiona Enter...', icono: Cherry, color: 'text-category-fruits' },
+const CAMPOS: { name: string; label: string; placeholder: string; icono: typeof Heart; color: string; tagClass: string }[] = [
+    { name: 'alimentos_preferidos', label: 'Alimentos preferidos', placeholder: 'Ej.: tomate', icono: ThumbsUp, color: 'text-brand-green-dark dark:text-brand-green', tagClass: 'bg-brand-green/12 text-brand-green-dark dark:text-brand-green' },
+    { name: 'alimentos_no_preferidos', label: 'Alimentos no preferidos', placeholder: 'Ej.: trigo', icono: ThumbsDown, color: 'text-category-fruits', tagClass: 'bg-category-fruits/12 text-category-fruits' },
+    { name: 'comidas_preferidas', label: 'Comidas preferidas', placeholder: 'Ej.: pollo a la brasa', icono: Salad, color: 'text-category-dairy', tagClass: 'bg-category-dairy/12 text-category-dairy' },
+    { name: 'comidas_frecuentes', label: 'Comidas frecuentes', placeholder: 'Ej.: arroz', icono: Flame, color: 'text-brand-orange', tagClass: 'bg-brand-orange/12 text-brand-orange' },
+    { name: 'preparaciones_preferidas', label: 'Preparaciones preferidas', placeholder: 'Ej.: al vapor', icono: Sparkles, color: 'text-info', tagClass: 'bg-info/12 text-info' },
+    { name: 'sabores_preferidos', label: 'Sabores preferidos', placeholder: 'Ej.: salado', icono: Cherry, color: 'text-category-fruits', tagClass: 'bg-category-fruits/12 text-category-fruits' },
+];
+
+const BLOQUES = [
+    { titulo: 'Alimentos y comidas', detalle: 'Identifica lo que la paciente suele elegir o evitar.', campos: ['alimentos_preferidos', 'alimentos_no_preferidos', 'comidas_preferidas', 'comidas_frecuentes'] },
+    { titulo: 'Preparación y sabores', detalle: 'Registra cómo prefiere consumir sus alimentos.', campos: ['preparaciones_preferidas', 'sabores_preferidos'] },
 ];
 
 function parseTags(valor: string): string[] {
@@ -52,12 +58,13 @@ export default function ModalPreferencias({ abierto, cerrar, registro, pacienteI
 
     const enviar = (e: React.FormEvent) => {
         e.preventDefault();
-        const opts = { preserveScroll: true, preserveState: false, onSuccess: () => { reset(); cerrar(); } };
+        const opts = { preserveScroll: true, preserveState: true, replace: true, showProgress: false, onSuccess: () => { reset(); cerrar(); } };
         id ? put(url, opts) : post(url, opts);
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 backdrop-blur-[3px] p-4">
+        <PortalModal>
+        <div className="fixed inset-0 z-[1000] flex items-center justify-center overflow-y-auto bg-black/65 p-4 backdrop-blur-sm">
             <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-surface-border bg-surface-card shadow-2xl dark:border-surface-border-dark dark:bg-surface-card-dark">
 
                 {/* Header */}
@@ -71,7 +78,7 @@ export default function ModalPreferencias({ abierto, cerrar, registro, pacienteI
                                 {id ? 'Editar preferencias' : 'Registrar preferencias'}
                             </h2>
                             <p className="text-[11px] text-ink-muted dark:text-ink-muted-dark">
-                                Escribe cada item y presiona Enter para agregar
+                                Información que ayuda a personalizar el plan alimentario
                             </p>
                         </div>
                     </div>
@@ -81,32 +88,43 @@ export default function ModalPreferencias({ abierto, cerrar, registro, pacienteI
                 </div>
 
                 {/* Form */}
-                <form onSubmit={enviar} className="p-6 space-y-4">
+                <form onSubmit={enviar} className="space-y-5 p-6">
+                    <p className="border-l-2 border-category-dairy/60 pl-2.5 text-[10.5px] leading-relaxed text-ink-muted dark:text-ink-muted-dark">
+                        Escribe un elemento y presiona <strong className="font-semibold text-ink dark:text-ink-dark">Enter</strong> para añadirlo. Puedes quitar cualquier etiqueta con la ×.
+                    </p>
 
-                    {/* Campos de tags */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        {CAMPOS.map(campo => (
-                            <CampoTags
-                                key={campo.name}
-                                label={campo.label}
-                                placeholder={campo.placeholder}
-                                icono={<campo.icono size={12} strokeWidth={1.8} className={campo.color} />}
-                                valor={(data as any)[campo.name]}
-                                onChange={(v) => setData(campo.name as any, v)}
-                                error={(errors as any)[campo.name]}
-                            />
-                        ))}
-                    </div>
+                    {BLOQUES.map(({ titulo, detalle, campos }) => (
+                        <section key={titulo} className="space-y-3">
+                            <div>
+                                <h3 className="text-[11.5px] font-bold text-ink dark:text-ink-dark">{titulo}</h3>
+                                <p className="mt-0.5 text-[10px] text-ink-muted dark:text-ink-muted-dark">{detalle}</p>
+                            </div>
+                            <div className="grid grid-cols-1 gap-x-5 gap-y-3.5 sm:grid-cols-2">
+                                {CAMPOS.filter(campo => campos.includes(campo.name)).map(campo => (
+                                    <CampoTags
+                                        key={campo.name}
+                                        label={campo.label}
+                                        placeholder={campo.placeholder}
+                                        icono={<campo.icono size={13} strokeWidth={1.8} className={campo.color} />}
+                                        tagClass={campo.tagClass}
+                                        valor={(data as any)[campo.name]}
+                                        onChange={(v) => setData(campo.name as any, v)}
+                                        error={(errors as any)[campo.name]}
+                                    />
+                                ))}
+                            </div>
+                        </section>
+                    ))}
 
                     {/* Observaciones */}
                     <div>
-                        <p className="text-[10.5px] font-semibold text-ink-muted dark:text-ink-muted-dark mb-1.5">Observaciones</p>
+                        <p className="mb-1.5 text-[10.5px] font-semibold text-ink-muted dark:text-ink-muted-dark">Observaciones adicionales</p>
                         <textarea
                             value={data.observaciones}
                             onChange={e => setData('observaciones', e.target.value)}
                             rows={2}
                             placeholder="Notas adicionales..."
-                            className="w-full rounded-xl border border-surface-border bg-[#FAF9F6] px-4 py-3 text-[13px] text-ink placeholder:text-ink-muted/40 outline-none focus:border-brand-green/50 focus:ring-0 resize-none dark:border-surface-border-dark dark:bg-[#20232B] dark:text-ink-dark"
+                            className="w-full resize-none rounded-xl border border-surface-border bg-[#FAF9F6] px-3.5 py-3 text-[12px] text-ink outline-none placeholder:text-ink-muted/40 focus:border-brand-green/50 focus:ring-0 dark:border-surface-border-dark dark:bg-[#20232B] dark:text-ink-dark"
                         />
                     </div>
 
@@ -121,14 +139,16 @@ export default function ModalPreferencias({ abierto, cerrar, registro, pacienteI
                 </form>
             </div>
         </div>
+        </PortalModal>
     );
 }
 
 /* ── Campo de Tags ── */
-function CampoTags({ label, placeholder, icono, valor, onChange, error }: {
+function CampoTags({ label, placeholder, icono, tagClass, valor, onChange, error }: {
     label: string;
     placeholder: string;
     icono: React.ReactNode;
+    tagClass: string;
     valor: string;
     onChange: (v: string) => void;
     error?: string;
@@ -161,26 +181,25 @@ function CampoTags({ label, placeholder, icono, valor, onChange, error }: {
 
     return (
         <div>
-            <div className="flex items-center gap-1.5 mb-1.5">
+            <div className="mb-1.5 flex items-center gap-1.5">
                 {icono}
-                <p className="text-[10.5px] font-semibold text-ink-muted dark:text-ink-muted-dark">{label}</p>
+                <p className="text-[10.5px] font-semibold text-ink dark:text-ink-dark">{label}</p>
             </div>
 
-            {/* Tags + Input */}
             <div
-                className="flex flex-wrap items-center gap-1.5 rounded-xl border border-surface-border bg-[#FAF9F6] px-3 py-2 min-h-[44px] cursor-text dark:border-surface-border-dark dark:bg-[#20232B] focus-within:border-brand-green/50"
+                className="flex min-h-[48px] flex-wrap items-center gap-1.5 rounded-xl border border-surface-border bg-black/[0.015] px-2.5 py-2 transition-colors dark:border-surface-border-dark dark:bg-white/[0.02] focus-within:border-brand-green/50 focus-within:bg-brand-green/[0.025]"
                 onClick={() => inputRef.current?.focus()}
             >
                 {tags.map((tag, i) => (
                     <span
                         key={`${tag}-${i}`}
-                        className="inline-flex items-center gap-1 rounded-lg bg-brand-green/15 px-2 py-0.5 text-[11px] font-semibold text-brand-green-dark dark:text-brand-green"
+                        className={clsx('inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10.5px] font-semibold', tagClass)}
                     >
                         {tag}
                         <button
                             type="button"
                             onClick={(e) => { e.stopPropagation(); quitar(i); }}
-                            className="flex h-3.5 w-3.5 items-center justify-center rounded-full hover:bg-brand-green/30 text-[9px]"
+                            className="flex h-3.5 w-3.5 items-center justify-center rounded-full text-[10px] opacity-70 transition-opacity hover:opacity-100"
                         >
                             ×
                         </button>
@@ -194,7 +213,7 @@ function CampoTags({ label, placeholder, icono, valor, onChange, error }: {
                     onKeyDown={handleKeyDown}
                     onBlur={() => { if (inputVal.trim()) agregar(inputVal); }}
                     placeholder={tags.length === 0 ? placeholder : ''}
-                    className="flex-1 min-w-[80px] bg-transparent text-[12px] text-ink outline-none placeholder:text-ink-muted/40 dark:text-ink-dark"
+                    className="min-w-[92px] flex-1 !border-0 !bg-transparent !p-0 !text-[11.5px] !text-ink !shadow-none outline-none placeholder:!text-ink-muted/45 focus:!border-0 focus:!outline-none focus:!ring-0 dark:!text-ink-dark"
                 />
             </div>
             {error && <p className="mt-1 text-[10px] text-category-fruits">{error}</p>}

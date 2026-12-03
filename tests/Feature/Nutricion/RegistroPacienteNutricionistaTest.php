@@ -31,7 +31,7 @@ class RegistroPacienteNutricionistaTest extends TestCase
         $this->assertTrue(Hash::check('ClaveSegura8', $user->password));
         $this->assertTrue($user->tieneRol('paciente'));
         $this->assertSame(today()->toDateString(), $paciente->fecha_registro?->toDateString());
-        $this->assertSame('MAR-7788', $paciente->ci);
+        $this->assertSame('77880001', $paciente->ci);
     }
 
     public function test_rechaza_paciente_fuera_del_rango_de_21_a_35_anos_sin_crear_registros(): void
@@ -60,14 +60,14 @@ class RegistroPacienteNutricionistaTest extends TestCase
             'user_id' => $existente->getKey(),
             'nombres' => 'Ana',
             'apellido_paterno' => 'Pérez',
-            'ci' => 'CI-1000',
+            'ci' => '10000001',
             'fecha_nacimiento' => today()->subYears(28),
             'sexo' => 'femenino',
             'estado' => 'activo',
         ]);
 
         $response = $this->actingAs($nutricionista)->post(route('nutricionista.pacientes.store'), $this->datosValidos([
-            'ci' => 'ci-1000',
+            'ci' => '10000001',
             'email' => ' EXISTENTE@example.com ',
         ]));
 
@@ -82,11 +82,12 @@ class RegistroPacienteNutricionistaTest extends TestCase
 
         $response = $this->actingAs($nutricionista)->post(route('nutricionista.pacientes.store'), $this->datosValidos([
             'nombres' => 'María 123',
+            'ci' => 'CI-7788',
             'telefono' => 'teléfono inválido',
             'fecha_registro' => '2001-01-01',
         ]));
 
-        $response->assertSessionHasErrors(['nombres', 'telefono']);
+        $response->assertSessionHasErrors(['nombres', 'ci', 'telefono']);
         $this->assertDatabaseCount('pacientes', 0);
     }
 
@@ -96,13 +97,13 @@ class RegistroPacienteNutricionistaTest extends TestCase
             'nombres' => 'María Fernanda',
             'apellido_paterno' => 'Rojas',
             'apellido_materno' => 'López',
-            'ci' => 'mar-7788',
+            'ci' => '77880001',
             'fecha_nacimiento' => today()->subYears(27)->toDateString(),
             'sexo' => 'femenino',
-            'telefono' => '+591 76543210',
+            'telefono' => '76543210',
             'direccion' => 'Av. Principal 123',
             'ocupacion' => 'Contadora',
-            'estado_civil' => 'Soltera',
+            'estado_civil' => 'soltera',
             'fecha_registro' => '2001-01-01',
             'email' => ' Paciente.Nueva@example.com ',
             'password' => 'ClaveSegura8',

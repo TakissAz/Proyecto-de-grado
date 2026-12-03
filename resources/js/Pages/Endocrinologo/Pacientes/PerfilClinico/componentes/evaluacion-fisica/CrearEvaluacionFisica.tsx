@@ -11,7 +11,7 @@ interface Props {
 }
 
 export default function CrearEvaluacionFisica({ abierto, idPaciente, idConsulta, onCerrar }: Props) {
-    const { data, setData, post, processing, reset } = useForm({
+    const { data, setData, post, processing, errors, reset, transform } = useForm({
         id_consulta_endocrinologica: idConsulta ?? '',
         peso: '', talla: '', imc: '',
         circunferencia_cintura: '', circunferencia_cadera: '', indice_cintura_cadera: '',
@@ -33,13 +33,11 @@ export default function CrearEvaluacionFisica({ abierto, idPaciente, idConsulta,
             ? `[Otros hallazgos]\n${hallazgosExtra.map(h => `• ${h}`).join('\n')}`
             : '';
         const obsFinal = [parteHallazgos, data.observaciones.trim()].filter(Boolean).join('\n\n');
-        setData('observaciones', obsFinal);
-        setTimeout(() => {
-            post(`/endocrinologo/pacientes/${idPaciente}/evaluacion-fisica`, {
-                preserveScroll: true,
-                onSuccess: () => { reset(); setOtrosHallazgos([]); onCerrar(); },
-            });
-        }, 0);
+        transform((formulario) => ({ ...formulario, observaciones: obsFinal }));
+        post(`/endocrinologo/pacientes/${idPaciente}/evaluacion-fisica`, {
+            preserveScroll: true,
+            onSuccess: () => { reset(); setOtrosHallazgos([]); onCerrar(); },
+        });
     }
 
     function handleCerrar() { reset(); setOtrosHallazgos([]); onCerrar(); }
@@ -67,6 +65,14 @@ export default function CrearEvaluacionFisica({ abierto, idPaciente, idConsulta,
                 </div>
 
                 <form onSubmit={handleSubmit} className="p-6 space-y-6">
+                    {Object.keys(errors).length > 0 && (
+                        <div className="rounded-xl border border-category-fruits/30 bg-category-fruits/10 px-4 py-3 text-[12px] text-category-fruits">
+                            <p className="font-semibold">Revisa los datos de la evaluación.</p>
+                            <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                                {Object.values(errors).map((error) => <li key={error}>{error}</li>)}
+                            </ul>
+                        </div>
+                    )}
 
                     {/* Antropometría */}
                     <div>

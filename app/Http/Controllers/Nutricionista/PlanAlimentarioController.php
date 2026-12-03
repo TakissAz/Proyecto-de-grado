@@ -12,9 +12,10 @@ use App\Models\Receta;
 use App\Models\RecomendacionNutricionalExperta;
 use App\Models\User;
 use App\Services\Nutricion\CalculadoraTotalesPlanAlimentarioService;
+use App\Services\Nutricion\DisponibilidadHorariaPacienteService;
+use App\Services\Nutricion\ElegibilidadPlanificacionNutricionalService;
 use App\Services\Nutricion\GeneradorPlanSemanalService;
 use App\Services\Nutricion\PerfilNutricionalService;
-use App\Services\Nutricion\ElegibilidadPlanificacionNutricionalService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -32,6 +33,7 @@ class PlanAlimentarioController extends Controller
         private readonly CalculadoraTotalesPlanAlimentarioService $calculadora,
         private readonly PerfilNutricionalService $perfil,
         private readonly ElegibilidadPlanificacionNutricionalService $elegibilidadService,
+        private readonly DisponibilidadHorariaPacienteService $disponibilidadHorariaService,
     ) {}
 
     public function index(Paciente $paciente): JsonResponse
@@ -54,6 +56,11 @@ class PlanAlimentarioController extends Controller
         if (! $elegibilidad['elegible']) {
             throw ValidationException::withMessages([
                 'diagnostico_endocrinologico' => $elegibilidad['motivo'],
+            ]);
+        }
+        if (! $this->disponibilidadHorariaService->estaCompleta($paciente)) {
+            throw ValidationException::withMessages([
+                'disponibilidad_horaria' => 'Registra los horarios disponibles de los 7 días antes de generar el plan semanal.',
             ]);
         }
         if (! in_array($recomendacion->estado_validacion_experta, ['aprobado', 'validado'], true)) {
@@ -105,6 +112,11 @@ class PlanAlimentarioController extends Controller
         if ($paciente->planesAlimentarios()->whereIn('estado_plan', ['sugerido', 'en_revision', 'aprobado', 'activo'])->exists()) {
             throw ValidationException::withMessages(['plan' => 'El paciente ya tiene una planificación vigente o pendiente de revisión.']);
         }
+        if (! $this->disponibilidadHorariaService->estaCompleta($paciente)) {
+            throw ValidationException::withMessages([
+                'disponibilidad_horaria' => 'Registra los horarios disponibles de los 7 días antes de crear el plan semanal.',
+            ]);
+        }
 
         $requerimiento = $paciente->requerimientosNutricionales()->latest('id_requerimiento_nutricional')->first();
         if (! $requerimiento) {
@@ -118,9 +130,10 @@ class PlanAlimentarioController extends Controller
             'merienda' => ['hora' => '16:30', 'orden' => 3],
             'cena' => ['hora' => '19:30', 'orden' => 4],
         ];
+        $horariosDisponibles = $this->disponibilidadHorariaService->mapa($paciente);
 
         /** @var PlanAlimentario $plan */
-        $plan = DB::transaction(function () use ($paciente, $requerimiento, $datos, $inicio, $nombres, $tiempos): PlanAlimentario {
+        $plan = DB::transaction(function () use ($paciente, $requerimiento, $datos, $inicio, $nombres, $tiempos, $horariosDisponibles): PlanAlimentario {
             $plan = PlanAlimentario::query()->create([
                 'id_paciente' => $paciente->getKey(),
                 'id_nutricionista' => Auth::id(),
@@ -145,9 +158,21 @@ class PlanAlimentarioController extends Controller
                 $fecha = $inicio->addDays($numeroDia - 1);
                 $dia = $plan->dias()->create(['numero_dia' => $numeroDia, 'nombre_dia' => $nombres[$fecha->dayOfWeekIso], 'fecha' => $fecha->toDateString(), 'estado' => 'activo']);
                 foreach ($tiempos as $tipo => $configuracion) {
-                    $dia->comidas()->create(['tipo_comida' => $tipo, 'hora_sugerida' => $configuracion['hora'], 'nombre_comida' => ucfirst($tipo), 'orden' => $configuracion['orden'], 'estado' => 'activo']);
+                    $dia->comidas()->create([
+                        'tipo_comida' => $tipo,
+                        'hora_sugerida' => $this->disponibilidadHorariaService->horaSugerida(
+                            $horariosDisponibles,
+                            $fecha->dayOfWeekIso,
+                            $tipo,
+                            $configuracion['hora']
+                        ),
+                        'nombre_comida' => ucfirst($tipo),
+                        'orden' => $configuracion['orden'],
+                        'estado' => 'activo',
+                    ]);
                 }
             }
+
             return $plan;
         });
 
@@ -161,6 +186,8 @@ class PlanAlimentarioController extends Controller
 
     public function detalleVista(PlanAlimentario $plan): Response
     {
+        $paciente = Paciente::query()->findOrFail($plan->id_paciente);
+        $this->disponibilidadHorariaService->sincronizarPlanVigente($paciente, $plan);
         $plan = $this->detalle($plan);
 
         return Inertia::render('Nutricionista/Planes/Detalle', [
@@ -319,12 +346,14 @@ class PlanAlimentarioController extends Controller
         } else {
             $datos['id_alimento'] = $datos['id_receta'] = null;
         }
+
         return $datos;
     }
 
     private function nutrientes(object $origen, float $factor, bool $totales): array
     {
         $sufijo = fn (string $campo) => $totales ? ($campo === 'fibra' ? 'fibra_total' : "{$campo}_totales") : $campo;
+
         return collect(['calorias', 'proteinas', 'carbohidratos', 'grasas', 'fibra'])
             ->mapWithKeys(fn ($campo) => [$campo => round((float) $origen->{$sufijo($campo)} * $factor, 2)])->all();
     }

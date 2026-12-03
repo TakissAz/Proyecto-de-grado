@@ -6,17 +6,37 @@ import clsx from 'clsx';
 import ModalSeguimientoComida, { type SeguimientoComida } from '@/Components/paciente/ModalSeguimientoComida';
 import SeguimientoSintomasCard, { type SeguimientoSintomas } from '@/Components/paciente/SeguimientoSintomasCard';
 import { Badge } from '@/Components/ui/badge';
+import DisponibilidadHorariaSemanal, { type DisponibilidadHorariaResumen } from '@/Components/horarios/DisponibilidadHorariaSemanal';
 
 type Nutrientes = { calorias: number; proteinas: number; carbohidratos: number; grasas: number; fibra: number };
 interface Componente { tipo_componente: 'receta' | 'alimento' | 'manual'; nombre: string | null; cantidad: number; unidad: string | null; nutrientes: Nutrientes; receta: { imagen_url: string | null; descripcion: string | null; preparacion: string | null } | null }
 interface Comida { id_comida_plan_alimentario: number; tipo_comida: string; hora_sugerida: string | null; nombre_comida: string; nutrientes: Nutrientes; componentes: Componente[]; seguimiento: SeguimientoComida }
 interface Dia { numero_dia: number; nombre_dia: string; fecha: string | null; nutrientes: Nutrientes; comidas: Comida[] }
-interface Plan { nombre_plan: string; estado_plan: string; fecha_inicio: string | null; fecha_fin: string | null; fecha_actual_bolivia: string; estado_periodo: 'vigente' | 'programado' | 'vencido'; numero_dia_actual: number | null; objetivos: Nutrientes; planificados: Nutrientes; dias: Dia[]; recomendacionOrigen: { enfoque_nutricional_experto: string | null; prioridad_nutricional: string | null; recomendaciones: string[]; restricciones: string[]; alertas: string[]; conclusion: string | null } | null }
+interface Plan { nombre_plan: string; estado_plan: string; fecha_inicio: string | null; fecha_fin: string | null; fecha_actual_bolivia: string; hora_actual_bolivia: string; estado_periodo: 'vigente' | 'programado' | 'vencido'; numero_dia_actual: number | null; objetivos: Nutrientes; planificados: Nutrientes; dias: Dia[]; recomendacionOrigen: { enfoque_nutricional_experto: string | null; prioridad_nutricional: string | null; recomendaciones: string[]; restricciones: string[]; alertas: string[]; conclusion: string | null } | null }
 interface ResumenAdherencia { comidas_totales: number; completadas: number; parciales: number; no_realizadas: number; reemplazadas: number; pendientes: number; registradas: number; porcentaje_adherencia: number }
-interface Props { paciente: { nombre: string } | null; planAlimentario: Plan | null; resumenAdherencia: ResumenAdherencia | null; seguimientoSintomas: SeguimientoSintomas | null }
+interface Props { paciente: { nombre: string } | null; planAlimentario: Plan | null; resumenAdherencia: ResumenAdherencia | null; seguimientoSintomas: SeguimientoSintomas | null; disponibilidadHoraria: DisponibilidadHorariaResumen }
 
 const n = (v: number) => Number(v ?? 0).toLocaleString('es-BO', { maximumFractionDigits: 1 });
 const etiqueta = (v: string | null) => v?.replaceAll('_', ' ') ?? 'No definido';
+const diaSemanaDeInicio = (fecha: string | null | undefined): number => {
+    const coincidencia = String(fecha ?? '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (coincidencia) {
+        const [, anio, mes, dia] = coincidencia;
+        const diaSemana = new Date(Date.UTC(Number(anio), Number(mes) - 1, Number(dia))).getUTCDay();
+        return diaSemana === 0 ? 7 : diaSemana;
+    }
+
+    const manana = new Date();
+    manana.setDate(manana.getDate() + 1);
+    return manana.getDay() || 7;
+};
+const minutosDeHora = (hora: string | null | undefined): number => {
+    const [horas = '0', minutos = '0'] = String(hora ?? '').slice(0, 5).split(':');
+    return (Number(horas) * 60) + Number(minutos);
+};
+const horaBolivia = (): string => new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'America/La_Paz', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+}).format(new Date());
 
 const TIPO_ESTILOS: Record<string, { bg: string; accent: string; iconBg: string }> = {
     desayuno: { bg: 'bg-amber-500/[0.06] dark:bg-amber-400/[0.08]', accent: 'text-amber-600 dark:text-amber-400', iconBg: 'bg-amber-500/15 text-amber-600 dark:text-amber-400' },
@@ -33,12 +53,14 @@ const ESTADO_BOTON: Record<string, { texto: string; clase: string }> = {
     reemplazada: { texto: 'Ver reemplazo', clase: 'bg-info/10 text-info border-info/30 hover:bg-info/15' },
 };
 
-export default function MiPlan({ paciente, planAlimentario: plan, resumenAdherencia, seguimientoSintomas }: Props) {
+export default function MiPlan({ paciente, planAlimentario: plan, resumenAdherencia, seguimientoSintomas, disponibilidadHoraria }: Props) {
     const indiceHoy = plan?.estado_periodo === 'vigente' ? plan.dias.findIndex(d => d.numero_dia === plan.numero_dia_actual) : -1;
     const [seleccion, setSeleccion] = useState(indiceHoy >= 0 ? indiceHoy : 0);
     const [modalSintomas, setModalSintomas] = useState(false);
+    const [horaActual, setHoraActual] = useState(() => plan?.hora_actual_bolivia ?? horaBolivia());
     const diaActual = useMemo(() => indiceHoy >= 0 ? plan?.dias[indiceHoy] ?? null : null, [plan, indiceHoy]);
     const diaCompletado = Boolean(diaActual && diaActual.comidas.length > 0 && diaActual.comidas.every(c => c.seguimiento.estado_cumplimiento !== 'pendiente'));
+    const diaInicialDisponibilidad = diaSemanaDeInicio(plan?.fecha_inicio);
 
     useEffect(() => {
         if (!plan || !diaCompletado || seguimientoSintomas?.registro_hoy || !diaActual?.fecha) return;
@@ -49,6 +71,12 @@ export default function MiPlan({ paciente, planAlimentario: plan, resumenAdheren
     }, [plan, diaActual?.fecha, diaCompletado, seguimientoSintomas?.registro_hoy]);
 
     useEffect(() => { if (indiceHoy >= 0) setSeleccion(indiceHoy); }, [indiceHoy]);
+    useEffect(() => {
+        const actualizarHora = () => setHoraActual(horaBolivia());
+        actualizarHora();
+        const intervalo = window.setInterval(actualizarHora, 60_000);
+        return () => window.clearInterval(intervalo);
+    }, []);
 
     return (
         <AuthenticatedLayout header={<h2>Mi Plan Alimentario</h2>}>
@@ -81,6 +109,14 @@ export default function MiPlan({ paciente, planAlimentario: plan, resumenAdheren
                     <span className="flex h-12 w-12 shrink-0 items-center justify-center"><ShoppingCart size={19} /></span>
                     <span className="max-w-0 overflow-hidden whitespace-nowrap pr-0 text-[11px] font-bold opacity-0 transition-all duration-200 group-hover:max-w-28 group-hover:pr-4 group-hover:opacity-100 group-focus:max-w-28 group-focus:pr-4 group-focus:opacity-100">Lista de compras</span>
                 </Link>
+
+                <DisponibilidadHorariaSemanal
+                    disponibilidad={disponibilidadHoraria}
+                    submitUrl={route('paciente.disponibilidad-horaria.update')}
+                    modo="paciente"
+                    presentacion="modal"
+                    diaInicial={diaInicialDisponibilidad}
+                />
 
                 {!plan && (
                     <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-surface-border py-12 text-center dark:border-surface-border-dark">
@@ -150,7 +186,7 @@ export default function MiPlan({ paciente, planAlimentario: plan, resumenAdheren
                                         <MacroPills nutrientes={plan.dias[seleccion].nutrientes} />
                                     </div>
                                     <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-                                        {plan.dias[seleccion].comidas.map((c, i) => <ComidaCard key={`${c.tipo_comida}-${i}`} comida={c} />)}
+                                        {plan.dias[seleccion].comidas.map((c, i) => <ComidaCard key={`${c.tipo_comida}-${i}`} comida={c} fecha={plan.dias[seleccion].fecha} fechaActual={plan.fecha_actual_bolivia} horaActual={horaActual} />)}
                                     </div>
                                 </div>
                             )}
@@ -195,7 +231,7 @@ function BalanceSemanal({ plan }: { plan: Plan }) {
 }
 
 /* Card de comida tipo app */
-function ComidaCard({ comida }: { comida: Comida }) {
+function ComidaCard({ comida, fecha, fechaActual, horaActual }: { comida: Comida; fecha: string | null; fechaActual: string; horaActual: string }) {
     const [modal, setModal] = useState(false);
     const [seguimientoActual, setSeguimientoActual] = useState<SeguimientoComida>(comida.seguimiento);
     useEffect(() => setSeguimientoActual(comida.seguimiento), [comida.seguimiento]);
@@ -204,6 +240,15 @@ function ComidaCard({ comida }: { comida: Comida }) {
     const Icono = TIPO_ICONO[comida.tipo_comida] ?? Sun;
     const hora = String(comida.hora_sugerida ?? '').slice(0, 5);
     const botonEstilo = ESTADO_BOTON[estado] ?? ESTADO_BOTON.pendiente;
+    const inicioRegistro = Math.max(0, minutosDeHora(hora) - 60);
+    const horaInicioRegistro = `${String(Math.floor(inicioRegistro / 60)).padStart(2, '0')}:${String(inicioRegistro % 60).padStart(2, '0')}`;
+    const esFutura = Boolean(fecha && fecha > fechaActual);
+    const aunNoDisponible = Boolean(hora && fecha === fechaActual && minutosDeHora(horaActual) < inicioRegistro);
+    const registroDisponible = !esFutura && !aunNoDisponible;
+    const esTardio = Boolean(hora && fecha && (fecha < fechaActual || (fecha === fechaActual && minutosDeHora(horaActual) > minutosDeHora(hora) + 90)));
+    const mensajeHorario = esFutura
+        ? `Podrás enviarlo el ${fecha} desde las ${horaInicioRegistro}.`
+        : `Podrás enviarlo desde las ${horaInicioRegistro}.`;
 
     return (
         <article className="flex h-full flex-col overflow-hidden rounded-2xl border border-surface-border transition-shadow hover:shadow-[0_2px_12px_rgba(0,0,0,0.04)] dark:border-surface-border-dark dark:hover:shadow-[0_2px_12px_rgba(0,0,0,0.15)]">
@@ -221,6 +266,7 @@ function ComidaCard({ comida }: { comida: Comida }) {
                     </div>
                     <div className="flex items-center gap-2">
                         <Badge color={estado === 'completada' ? 'green' : estado === 'parcial' ? 'orange' : estado === 'no_realizada' ? 'red' : estado === 'reemplazada' ? 'blue' : 'gray'}>{etiqueta(estado)}</Badge>
+                        {seguimientoActual.registro_tardio && <Badge color="orange">Tardío</Badge>}
                         {hora && <span className="text-[10px] text-ink-muted dark:text-ink-muted-dark flex items-center gap-1"><Clock3 size={11} />{hora}</span>}
                     </div>
                 </div>
@@ -266,12 +312,12 @@ function ComidaCard({ comida }: { comida: Comida }) {
 
                 {/* Botón de seguimiento con estado visual */}
                 <button type="button" onClick={() => setModal(true)}
-                    className={clsx('mt-4 w-full rounded-xl border px-4 py-3 text-[12px] font-bold transition-colors', botonEstilo.clase)}>
-                    {botonEstilo.texto}
+                    className={clsx('mt-4 w-full rounded-xl border px-4 py-3 text-[12px] font-bold transition-colors', estado === 'pendiente' && !registroDisponible ? 'border-brand-orange/30 bg-brand-orange/[0.06] text-brand-orange hover:bg-brand-orange/[0.11]' : botonEstilo.clase)}>
+                    {estado === 'pendiente' && !registroDisponible ? 'Completar registro' : botonEstilo.texto}
                 </button>
             </div>
 
-            <ModalSeguimientoComida abierto={modal} cerrar={() => setModal(false)} comidaId={comida.id_comida_plan_alimentario} nombre={comida.nombre_comida} seguimiento={seguimientoActual} onSuccess={(actualizado) => {
+            <ModalSeguimientoComida abierto={modal} cerrar={() => setModal(false)} comidaId={comida.id_comida_plan_alimentario} nombre={comida.nombre_comida} seguimiento={seguimientoActual} puedeEnviar={registroDisponible} mensajeHorario={registroDisponible ? undefined : mensajeHorario} registroTardio={esTardio} onSuccess={(actualizado) => {
                 setSeguimientoActual(actualizado);
                 router.reload({ only: ['planAlimentario', 'resumenAdherencia'] });
             }} />

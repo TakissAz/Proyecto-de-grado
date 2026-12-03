@@ -33,7 +33,8 @@ class UserService
                     $subquery->where('roles.id_rol', '=', $rol, 'and');
                 });
             })
-            ->latest()
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
             ->paginate(10)
             ->withQueryString();
     }

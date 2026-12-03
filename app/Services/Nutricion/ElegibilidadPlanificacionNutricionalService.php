@@ -11,10 +11,12 @@ class ElegibilidadPlanificacionNutricionalService
         $pmos = $paciente->diagnosticosPmos()
             ->latest('fecha_diagnostico')
             ->latest('id_diagnostico_pmos')
+            ->latest('id_diagnostico_pmos')
             ->first();
 
         $ri = $paciente->diagnosticosResistenciaInsulina()
             ->latest('fecha_diagnostico')
+            ->latest('id_diagnostico_ri')
             ->latest('id_diagnostico_ri')
             ->first();
 

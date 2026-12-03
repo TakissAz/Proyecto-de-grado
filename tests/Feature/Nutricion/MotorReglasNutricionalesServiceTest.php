@@ -87,4 +87,24 @@ class MotorReglasNutricionalesServiceTest extends TestCase
         $this->assertContains('RN-007', $codigos);
         $this->assertContains('RN-010', $codigos);
     }
+
+    public function test_acumula_orientaciones_contextuales_relevantes(): void
+    {
+        $resultado = $this->motor->evaluar([
+            'imc' => 33.2,
+            'nivel_actividad' => 'sedentario',
+            'resistencia_insulina_confirmada' => true,
+            'grado_resistencia' => 'severa',
+            'diagnostico_pmos_confirmado' => true,
+            'riesgo_metabolico_pmos' => 'alto',
+            'objetivo_principal' => 'control_glucemico',
+            'calorias_objetivo' => 2700,
+        ]);
+
+        $codigos = collect($resultado['reglas_aplicadas'])->pluck('codigo')->all();
+        foreach (['RN-012', 'RN-014', 'RN-016', 'RN-017', 'RN-018', 'RN-019', 'RN-021', 'RN-027'] as $codigo) {
+            $this->assertContains($codigo, $codigos);
+        }
+        $this->assertGreaterThanOrEqual(8, count($resultado['observaciones']));
+    }
 }

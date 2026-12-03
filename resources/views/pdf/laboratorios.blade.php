@@ -32,8 +32,7 @@ th{background:#f2f7f5;color:#365d54;font-size:7.5px}
 .panel-summary .name{font-size:7.5px;text-transform:uppercase;color:#657a75;font-weight:bold}
 .panel-summary .count{font-size:15px;color:#176b5b;font-weight:bold;margin-top:2px}
 .panel-summary .status{font-size:7.5px;margin-top:2px}.panel-summary .warning{color:#c0392b}.panel-summary .ok{color:#1e7a2e}
-.mini-track{height:4px;background:#dfe9e6;border-radius:4px;margin-top:6px;overflow:hidden}.mini-fill{height:100%;background:#1f8a70;border-radius:4px}
-.mini-fill.warning{background:#d18a15}
+.distribution{height:9px;background:#dfe9e6;border-radius:5px;margin-top:6px;overflow:hidden;font-size:0}.distribution span{display:inline-block;height:9px}.distribution .normal{background:#36a269}.distribution .finding{background:#d18a15}.distribution-legend{margin-top:4px;font-size:6.8px;color:#667b76;line-height:1.35}.dot{display:inline-block;width:6px;height:6px;border-radius:2px;margin-right:3px}.dot.normal{background:#36a269}.dot.finding{background:#d18a15}.empty-panel{height:9px;margin-top:6px;border:1px dashed #bac8c3;background:#f5f7f6;border-radius:5px}
 </style></head><body>
 
 <div class="header">
@@ -71,15 +70,22 @@ th{background:#f2f7f5;color:#365d54;font-size:7.5px}
 
 @if($esReporteGeneral)
 <h2>Mapa general de paneles</h2>
-<div class="meta" style="margin:-2px 0 5px">Cobertura registrada y hallazgos marcados por panel. La barra representa la cantidad de resultados respecto al panel con más registros.</div>
+<div class="meta" style="margin:-2px 0 5px">Cada barra divide los resultados del panel entre registros con hallazgo y registros sin hallazgo marcado. No representa gravedad clínica.</div>
 <table class="panel-summary"><tr>
 @foreach($panelesResumen as $panelResumen)
-    @php($proporcion = min(100, round(($panelResumen['resultados'] / $maxResultadosPanel) * 100)))
+    @php($sinHallazgo = max(0, $panelResumen['resultados'] - $panelResumen['hallazgos']))
+    @php($pctHallazgo = $panelResumen['resultados'] > 0 ? round(($panelResumen['hallazgos'] / $panelResumen['resultados']) * 100, 1) : 0)
+    @php($pctSinHallazgo = $panelResumen['resultados'] > 0 ? round(100 - $pctHallazgo, 1) : 0)
     <td>
         <div class="name">{{ $panelResumen['nombre'] }}</div>
         <div class="count">{{ $panelResumen['resultados'] }}</div>
         <div class="meta">resultado(s)</div>
-        <div class="mini-track"><div class="mini-fill {{ $panelResumen['hallazgos'] ? 'warning' : '' }}" style="width: {{ $proporcion }}%"></div></div>
+        @if($panelResumen['resultados'] > 0)
+            <div class="distribution"><span class="finding" style="width:{{ $pctHallazgo }}%"></span><span class="normal" style="width:{{ $pctSinHallazgo }}%"></span></div>
+            <div class="distribution-legend"><span class="dot finding"></span>{{ $panelResumen['hallazgos'] }} con hallazgo ({{ $pctHallazgo }}%)<br><span class="dot normal"></span>{{ $sinHallazgo }} sin hallazgo ({{ $pctSinHallazgo }}%)</div>
+        @else
+            <div class="empty-panel"></div><div class="distribution-legend">Sin resultados registrados</div>
+        @endif
         <div class="status {{ $panelResumen['hallazgos'] ? 'warning' : 'ok' }}">
             {{ $panelResumen['hallazgos'] ? $panelResumen['hallazgos'].' con hallazgo' : ($panelResumen['resultados'] ? 'Sin hallazgo marcado' : 'Sin registro') }}
         </div>

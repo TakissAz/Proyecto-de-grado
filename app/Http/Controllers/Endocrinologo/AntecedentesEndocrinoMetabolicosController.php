@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Endocrinologo;
 use App\Http\Controllers\Controller;
 use App\Models\AntecedenteEndocrinoMetabolico;
 use App\Models\Paciente;
+use App\Support\Endocrinologia\ContextoConsultaEndocrinologica;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -12,10 +13,14 @@ use Inertia\Response;
 
 class AntecedentesEndocrinoMetabolicosController extends Controller
 {
+    public function __construct(private readonly ContextoConsultaEndocrinologica $contextoConsulta)
+    {
+    }
+
     private function reglas(): array
     {
         return [
-            'id_consulta_endocrinologica' => ['required', 'integer', 'exists:consultas_endocrinologicas,id_consulta_endocrinologica'],
+            'id_consulta_endocrinologica' => ['nullable', 'integer'],
             'diabetes_familiar'           => ['boolean'],
             'diabetes_personal'           => ['boolean'],
             'hipertension_familiar'       => ['boolean'],
@@ -51,9 +56,10 @@ class AntecedentesEndocrinoMetabolicosController extends Controller
     public function store(Request $request, Paciente $paciente): RedirectResponse
     {
         $validated = $request->validate($this->reglas());
+        $consulta = $this->contextoConsulta->resolver($paciente, isset($validated['id_consulta_endocrinologica']) ? (int) $validated['id_consulta_endocrinologica'] : null);
 
         AntecedenteEndocrinoMetabolico::create([
-            'id_consulta_endocrinologica' => $validated['id_consulta_endocrinologica'],
+            'id_consulta_endocrinologica' => $consulta->id_consulta_endocrinologica,
             'id_paciente'                 => $paciente->id_paciente,
             ...$this->datosClinicos($validated),
             'estado'                      => 'activo',

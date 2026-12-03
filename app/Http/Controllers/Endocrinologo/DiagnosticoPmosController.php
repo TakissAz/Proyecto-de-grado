@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\DiagnosticoPmos;
 use App\Models\Paciente;
 use App\Services\Pacientes\DiagnosticoPmosService;
+use App\Support\Endocrinologia\ContextoConsultaEndocrinologica;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,13 +15,14 @@ use Illuminate\Validation\Rule;
 class DiagnosticoPmosController extends Controller
 {
     public function __construct(
-        private readonly DiagnosticoPmosService $service
+        private readonly DiagnosticoPmosService $service,
+        private readonly ContextoConsultaEndocrinologica $contextoConsulta,
     ) {}
 
     private function reglas(): array
     {
         return [
-            'id_consulta_endocrinologica'           => ['required', 'integer', 'exists:consultas_endocrinologicas,id_consulta_endocrinologica'],
+            'id_consulta_endocrinologica'           => ['nullable', 'integer'],
             'fecha_diagnostico'                     => ['required', 'date'],
             'cumple_alteracion_ovulatoria'          => ['boolean'],
             'cumple_hiperandrogenismo_clinico'      => ['boolean'],
@@ -32,8 +34,8 @@ class DiagnosticoPmosController extends Controller
             'fenotipo_pmos'                         => ['nullable', 'string', Rule::in(['A_clasico_completo', 'B_hiperandrogenico_anovulatorio', 'C_ovulatorio', 'D_no_hiperandrogenico', 'no_clasificado'])],
             'diagnostico_confirmado'                => ['boolean'],
             'diagnosticos_diferenciales_descartados'=> ['boolean'],
-            'severidad_clinica'                     => ['nullable', 'string', Rule::in(['leve', 'moderada', 'severa'])],
-            'riesgo_metabolico'                     => ['nullable', 'string', Rule::in(['bajo', 'moderado', 'alto'])],
+            'severidad_clinica'                     => ['nullable', 'string', Rule::in(['no_clasificada', 'leve', 'moderada', 'severa'])],
+            'riesgo_metabolico'                     => ['nullable', 'string', Rule::in(['no_evaluado', 'bajo', 'moderado', 'alto'])],
             'conclusion_medica'                     => ['nullable', 'string', 'max:3000'],
             'recomendaciones_medicas'               => ['nullable', 'string', 'max:3000'],
             // IDs de relaciones opcionales
@@ -48,10 +50,61 @@ class DiagnosticoPmosController extends Controller
 
     public function store(Request $request, Paciente $paciente): RedirectResponse
     {
+        $evaluacion = $this->service->evaluarCriterios($paciente);
+        if (! $this->tieneDatosClinicos($evaluacion)) {
+            return back()->withErrors([
+                'diagnostico' => 'Registre al menos un dato clínico o estudio antes de generar un diagnóstico PMOS.',
+            ]);
+        }
+
+        $request->merge([
+            'fenotipo_pmos' => $this->normalizarFenotipoRegistro(
+                $request->input('fenotipo_pmos')
+            ),
+        ]);
+
         $validated = $request->validate($this->reglas());
+        $validated['id_consulta_endocrinologica'] = $this->contextoConsulta->resolver(
+            $paciente,
+            isset($validated['id_consulta_endocrinologica']) ? (int) $validated['id_consulta_endocrinologica'] : null,
+        )->id_consulta_endocrinologica;
+        // Los criterios y sus vínculos se toman de los registros clínicos actuales de la paciente.
+        foreach ([
+            'cumple_alteracion_ovulatoria', 'cumple_hiperandrogenismo_clinico',
+            'cumple_hiperandrogenismo_bioquimico', 'cumple_hiperandrogenismo',
+            'tipo_hiperandrogenismo', 'cumple_morfologia_ovarica',
+            'total_criterios_rotterdam', 'diagnosticos_diferenciales_descartados',
+            'id_historia_menstrual', 'id_historia_hiperandrogenica', 'id_perfil_androgenico',
+            'id_diferencial_endocrino', 'id_ecografia',
+        ] as $campo) {
+            $validated[$campo] = $evaluacion[$campo] ?? null;
+        }
         $this->service->crear($paciente, $validated);
 
         return back()->with('success', 'Diagnóstico PMOS registrado correctamente.');
+    }
+
+    private function tieneDatosClinicos(array $evaluacion): bool
+    {
+        return collect([
+            $evaluacion['id_historia_menstrual'] ?? null,
+            $evaluacion['id_historia_hiperandrogenica'] ?? null,
+            $evaluacion['id_perfil_androgenico'] ?? null,
+            $evaluacion['id_diferencial_endocrino'] ?? null,
+            $evaluacion['id_ecografia'] ?? null,
+        ])->contains(fn (?int $id) => $id !== null);
+    }
+
+    private function normalizarFenotipoRegistro(?string $fenotipo): string
+    {
+        return match ($fenotipo) {
+            'A' => 'A_clasico_completo',
+            'B' => 'B_hiperandrogenico_anovulatorio',
+            'C' => 'C_ovulatorio',
+            'D' => 'D_no_hiperandrogenico',
+            'no_aplica', '', null => 'no_clasificado',
+            default => $fenotipo,
+        };
     }
 
     public function update(Request $request, Paciente $paciente, DiagnosticoPmos $diagnostico): RedirectResponse

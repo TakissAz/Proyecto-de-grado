@@ -89,7 +89,6 @@ export default function Create({ alimentos: alimentosIniciales, flash }: Props) 
             <Head title="Crear receta" />
 
             <div className="space-y-5">
-                {flash?.success && <Alerta tipo="success">{flash.success}</Alerta>}
                 {flash?.error && <Alerta tipo="error">{flash.error}</Alerta>}
 
                 {/* Header con volver */}

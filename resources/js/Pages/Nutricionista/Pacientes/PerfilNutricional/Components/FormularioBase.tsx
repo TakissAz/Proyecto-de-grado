@@ -3,6 +3,7 @@ import { LoaderCircle, X } from 'lucide-react';
 import { useEffect, useMemo } from 'react';
 import clsx from 'clsx';
 import { Boton } from '@/Components/ui/boton';
+import PortalModal from '@/Components/ui/portal-modal';
 import { normalizarFechaInput, type CampoFormulario, type Registro } from '../tipos';
 
 interface Props {
@@ -41,7 +42,8 @@ export default function FormularioBase({ abierto, cerrar, titulo, campos, regist
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 backdrop-blur-[3px] p-4" role="dialog" aria-modal="true">
+        <PortalModal>
+        <div className="fixed inset-0 z-[1000] flex items-center justify-center overflow-y-auto bg-black/65 p-4 backdrop-blur-sm" role="dialog" aria-modal="true">
             <div className="relative w-full max-w-3xl rounded-2xl border border-surface-border bg-surface-card shadow-2xl dark:border-surface-border-dark dark:bg-surface-card-dark max-h-[90vh] overflow-hidden flex flex-col animate-scale-in">
                 {/* Header */}
                 <div className="flex items-start justify-between gap-3 px-6 py-4 border-b border-surface-border/60 dark:border-surface-border-dark/60 shrink-0 bg-brand-green/[0.03] dark:bg-brand-green/[0.05]">
@@ -99,5 +101,6 @@ export default function FormularioBase({ abierto, cerrar, titulo, campos, regist
             </div>
             <div className="absolute inset-0 -z-10" onClick={cerrar} />
         </div>
+        </PortalModal>
     );
 }

@@ -52,7 +52,6 @@ export default function Edit({ paciente, flash }: Props) {
       <Head title={`Editar: ${paciente.ci}`} />
 
       <div className="space-y-5">
-        {flash?.success && <Alerta tipo="success">{flash.success}</Alerta>}
         {flash?.error && <Alerta tipo="error">{flash.error}</Alerta>}
 
         <div className="card-elevated space-y-5 p-5">

@@ -15,6 +15,7 @@ import {
     X,
 } from 'lucide-react';
 import { FormEvent, useMemo } from 'react';
+import { soloDigitos } from '@/Config/validacion';
 
 interface Perfil {
     name: string;
@@ -195,9 +196,14 @@ export default function MiPerfil({ perfil }: { perfil: Perfil }) {
                             {/* ── Editables ── */}
                             <Campo label="Teléfono" icono={Phone}>
                                 <input
+                                    type="tel"
+                                    inputMode="numeric"
+                                    pattern="[0-9]*"
+                                    minLength={7}
+                                    maxLength={15}
                                     className={inputClass}
                                     value={form.data.telefono}
-                                    onChange={e => form.setData('telefono', e.target.value)}
+                                    onChange={e => form.setData('telefono', soloDigitos(e.target.value))}
                                     placeholder="Ej. 70012345"
                                 />
                                 <Error text={form.errors.telefono} />

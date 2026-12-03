@@ -13,7 +13,7 @@ const etiqueta=(e:Evento)=>e.estado_vigencia==='vencido'?`Venció hace ${Math.ab
 export default function Index({mes,fecha_actual_bolivia,resumen,eventos_mes,requieren_atencion}:Props){
  const [anio,numeroMes]=mes.split('-').map(Number), inicio=new Date(Date.UTC(anio,numeroMes-1,1)), total=new Date(Date.UTC(anio,numeroMes,0)).getUTCDate();
  const vacios=(inicio.getUTCDay()+6)%7, celdas=Array.from({length:Math.ceil((vacios+total)/7)*7},(_,i)=>{const d=i-vacios+1;return d>=1&&d<=total?d:null});
- const mover=(delta:number)=>{const d=new Date(Date.UTC(anio,numeroMes-1+delta,1));router.get(route('nutricionista.vigencia-planes'),{mes:`${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,'0')}`},{preserveState:false});};
+ const mover=(delta:number)=>{const d=new Date(Date.UTC(anio,numeroMes-1+delta,1));router.get(route('nutricionista.vigencia-planes'),{mes:`${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,'0')}`},{preserveState:true,preserveScroll:true,replace:true,showProgress:false});};
  const nombreMes=new Intl.DateTimeFormat('es-BO',{month:'long',year:'numeric',timeZone:'UTC'}).format(inicio);
  const porDia=(dia:number)=>eventos_mes.filter(e=>fechaUtc(e.fecha_fin).getUTCDate()===dia);
  return <AuthenticatedLayout title="Vigencia de planes"><Head title="Vigencia de planes"/><main className="space-y-5">

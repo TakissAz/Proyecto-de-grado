@@ -1,14 +1,15 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, router } from '@inertiajs/react';
-import { ChevronLeft, ChevronRight, Download, FileBarChart, Salad, Search, ShieldAlert, Users } from 'lucide-react';
+import { BarChart3, ChevronLeft, ChevronRight, Download, FileBarChart, Info, Salad, Search, ShieldAlert, UserRoundX, Users } from 'lucide-react';
 import { useState } from 'react';
 import clsx from 'clsx';
 import AvatarPaciente from '@/Components/ui/avatar-paciente';
 
 interface Definicion { titulo:string; descripcion:string }
-interface Reporte { tipo:string;titulo:string;descripcion:string;columnas:Record<string,string>;filas:Record<string,string|number|null>[];resumen:{etiqueta:string;valor:string|number}[];paginacion:{pagina_actual:number;ultima_pagina:number;por_pagina:number;total:number;desde:number;hasta:number} }
+interface DatoGrafico { clave?:string; etiqueta:string; cantidad:number; porcentaje:number }
+interface Reporte { tipo:string;titulo:string;descripcion:string;columnas:Record<string,string>;filas:Record<string,string|number|null>[];resumen:{etiqueta:string;valor:string|number}[];graficos?:Record<string,DatoGrafico[]>;interpretacion?:string;paginacion:{pagina_actual:number;ultima_pagina:number;por_pagina:number;total:number;desde:number;hasta:number} }
 interface Props { catalogo:Record<string,Definicion>;reporte:Reporte;filtros:Record<string,string> }
-const iconos:Record<string,typeof Users>={pacientes:Users,adherencia:FileBarChart,planes:Salad,incidencias:ShieldAlert};
+const iconos:Record<string,typeof Users>={pacientes:Users,adherencia:FileBarChart,planes:Salad,incidencias:ShieldAlert,sin_seguimiento:UserRoundX};
 const niveles={alta:'Alta (85–100%)',media:'Media (50–84%)',baja:'Baja (1–49%)',cero:'Adherencia 0%',sin_registros:'Sin registros'};
 const estados={al_dia:'Al día',en_progreso:'En progreso',requiere_atencion:'Requiere atención',sin_registros:'Sin registros'};
 const estadosPlan={sugerido:'Sugerido',en_revision:'En revisión',aprobado:'Aprobado',activo:'Activo',rechazado:'Rechazado',finalizado:'Finalizado'};
@@ -18,12 +19,13 @@ const utilidad:Record<string,{decision:string;momento:string}>={
  adherencia:{decision:'Explicar con datos cómo se está cumpliendo el plan.',momento:'Durante el seguimiento o al informar avances.'},
  planes:{decision:'Auditar qué se planificó, su vigencia y validación.',momento:'En el control documental de las planificaciones.'},
  incidencias:{decision:'Reconocer barreras y proponer ajustes concretos.',momento:'Antes de una consulta de seguimiento.'},
+ sin_seguimiento:{decision:'Detectar a quién contactar o ayudar a iniciar su registro.',momento:'Al organizar seguimientos y rescatar planes sin actividad.'},
 };
 
 export default function Index({catalogo,reporte,filtros}:Props){
  const[buscar,setBuscar]=useState(filtros.buscar??''),[nivel,setNivel]=useState(filtros.nivel??''),[estado,setEstado]=useState(filtros.estado??''),[estadoPlan,setEstadoPlan]=useState(filtros.estado_plan??''),[desde,setDesde]=useState(filtros.desde??''),[hasta,setHasta]=useState(filtros.hasta??'');
  const parametros=(tipo=reporte.tipo)=>Object.fromEntries(Object.entries({tipo,buscar,nivel,estado,estado_plan:estadoPlan,desde,hasta}).filter(([,v])=>v));
- const elegir=(tipo:string)=>router.get(route('nutricionista.reportes.index'),{tipo},{preserveState:false});
+ const elegir=(tipo:string)=>router.get(route('nutricionista.reportes.index'),{tipo},{preserveState:true,preserveScroll:true,replace:true,showProgress:false});
  const aplicar=()=>router.get(route('nutricionista.reportes.index'),parametros(),{preserveState:true,preserveScroll:true});
  const cambiarPagina=(page:number)=>router.get(route('nutricionista.reportes.index'),{...parametros(),page},{preserveState:true,preserveScroll:true});
  const esPlanes=reporte.tipo==='planes';
@@ -45,10 +47,42 @@ export default function Index({catalogo,reporte,filtros}:Props){
    {esPlanes&&<div className="grid gap-2 rounded-xl border border-surface-border bg-black/[.01] p-3 dark:border-surface-border-dark dark:bg-white/[.015] md:grid-cols-3"><div><b className="text-[9px] text-ink dark:text-ink-dark">Control documental</b><p className="mt-0.5 text-[8.5px] text-ink-muted">Estado y periodo de cada planificación.</p></div><div><b className="text-[9px] text-ink dark:text-ink-dark">Alcance nutricional</b><p className="mt-0.5 text-[8.5px] text-ink-muted">Duración y energía semanal planificada.</p></div><div><b className="text-[9px] text-ink dark:text-ink-dark">Trazabilidad</b><p className="mt-0.5 text-[8.5px] text-ink-muted">Distingue asistencia experta y elaboración profesional.</p></div></div>}
    {esIncidencias&&<div className="grid gap-2 rounded-xl border border-brand-orange/20 bg-brand-orange/[.025] p-3 md:grid-cols-3"><div><b className="text-[9px] text-ink dark:text-ink-dark">Qué ocurrió</b><p className="mt-0.5 text-[8.5px] text-ink-muted">Total y señal predominante del seguimiento.</p></div><div><b className="text-[9px] text-ink dark:text-ink-dark">A quién priorizar</b><p className="mt-0.5 text-[8.5px] text-ink-muted">Adherencia y estado actual del paciente.</p></div><div><b className="text-[9px] text-ink dark:text-ink-dark">Qué revisar</b><p className="mt-0.5 text-[8.5px] text-ink-muted">Acción concreta sugerida para la consulta.</p></div></div>}
    <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">{reporte.resumen.map(x=><div key={x.etiqueta} className="rounded-xl border border-surface-border bg-black/[0.015] p-3 dark:border-surface-border-dark dark:bg-white/[0.02]"><b className="text-[16px] text-ink dark:text-ink-dark">{x.valor}</b><p className="text-[9px] uppercase tracking-wide text-ink-muted">{x.etiqueta}</p></div>)}</div>
+   <Visualizaciones graficos={reporte.graficos} interpretacion={reporte.interpretacion}/>
    <div className="overflow-x-auto rounded-xl border border-surface-border dark:border-surface-border-dark"><table className="w-full min-w-[760px] text-left"><thead className="bg-black/[0.025] text-[9px] uppercase tracking-wider text-ink-muted dark:bg-white/[0.03]"><tr>{Object.values(reporte.columnas).map(c=><th key={c} className="px-4 py-3">{c}</th>)}</tr></thead><tbody className="divide-y divide-surface-border dark:divide-surface-border-dark">{reporte.filas.map((fila,i)=><tr key={i} className="text-[10.5px] text-ink dark:text-ink-dark">{Object.keys(reporte.columnas).map(c=><td key={c} className="px-4 py-3 capitalize">{c==='paciente'?<div className="flex min-w-[190px] items-center gap-2.5"><AvatarPaciente nombre={String(fila[c]??'Paciente')} avatarUrl={typeof fila._avatar_url==='string'?fila._avatar_url:null} size="sm"/><span className="font-semibold">{fila[c]??'—'}</span></div>:fila[c]??'—'}</td>)}</tr>)}</tbody></table>{reporte.filas.length===0&&<div className="py-10 text-center text-[11px] text-ink-muted">No existen resultados para este reporte y sus filtros.</div>}</div>
    <Paginacion datos={reporte.paginacion} onCambiar={cambiarPagina}/>
   </section>
  </main></AuthenticatedLayout>}
+
+const titulosGraficos:Record<string,string>={
+ seguimiento:'Estado del seguimiento',
+ adherencia:'Niveles de adherencia',
+ niveles:'Distribución de adherencia',
+ cumplimiento:'Composición del cumplimiento',
+ tipos:'Tipos de incidencia',
+ prioridad:'Prioridad de revisión',
+ estados:'Estados de los planes',
+ origen:'Origen de la planificación',
+};
+const coloresGraficos=['bg-brand-green','bg-info','bg-brand-orange','bg-category-dairy','bg-category-fruits','bg-category-grains'];
+
+function Visualizaciones({graficos,interpretacion}:{graficos?:Record<string,DatoGrafico[]>;interpretacion?:string}){
+ const entradas=Object.entries(graficos??{}).filter(([,datos])=>datos.length>0);
+ if(!entradas.length&&!interpretacion)return null;
+ return <section className="overflow-hidden rounded-2xl border border-surface-border dark:border-surface-border-dark">
+  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-surface-border bg-black/[.018] px-4 py-3 dark:border-surface-border-dark dark:bg-white/[.02]"><div className="flex items-center gap-2"><BarChart3 size={15} className="text-brand-green"/><div><h3 className="text-[11.5px] font-bold text-ink dark:text-ink-dark">Lectura visual del reporte</h3><p className="text-[8.5px] text-ink-muted">Cantidades y proporciones recalculadas con los filtros activos.</p></div></div><span className="rounded-full bg-brand-green/10 px-2.5 py-1 text-[8.5px] font-bold text-brand-green-dark dark:text-brand-green">{entradas.length} gráfica{entradas.length===1?'':'s'}</span></div>
+  {entradas.length>0&&<div className={clsx('grid gap-4 p-4',entradas.length>1&&'lg:grid-cols-2')}>{entradas.map(([clave,datos])=><GraficoBarras key={clave} titulo={titulosGraficos[clave]??clave.replaceAll('_',' ')} datos={datos}/>)}</div>}
+  {interpretacion&&<div className="flex gap-2.5 border-t border-brand-green/15 bg-brand-green/[.035] px-4 py-3 text-[10px] leading-relaxed text-ink-muted dark:text-ink-muted-dark"><Info size={14} className="mt-0.5 shrink-0 text-brand-green"/><p><b className="text-ink dark:text-ink-dark">Interpretación:</b> {interpretacion}</p></div>}
+ </section>;
+}
+
+function GraficoBarras({titulo,datos}:{titulo:string;datos:DatoGrafico[]}){
+ const total=datos.reduce((suma,dato)=>suma+dato.cantidad,0);
+ return <article className="rounded-xl border border-surface-border/80 p-4 dark:border-surface-border-dark">
+  <div className="mb-4 flex items-end justify-between gap-2"><div><h4 className="text-[11px] font-bold capitalize text-ink dark:text-ink-dark">{titulo}</h4><p className="text-[8.5px] text-ink-muted">{total} registro{total===1?'':'s'} representado{total===1?'':'s'}</p></div><b className="text-lg text-ink dark:text-ink-dark">{total}</b></div>
+  <div className="space-y-3">{datos.map((dato,indice)=><div key={dato.clave??dato.etiqueta}><div className="mb-1 flex items-center justify-between gap-3 text-[9px]"><span className="truncate font-semibold text-ink dark:text-ink-dark">{dato.etiqueta}</span><span className="shrink-0 text-ink-muted">{dato.cantidad} · {dato.porcentaje}%</span></div><div className="h-2.5 overflow-hidden rounded-full bg-black/[.055] dark:bg-white/[.07]"><div className={clsx('h-full min-w-[3px] rounded-full transition-[width] duration-500',coloresGraficos[indice%coloresGraficos.length])} style={{width:`${Math.max(0,Math.min(100,dato.porcentaje))}%`}}/></div></div>)}</div>
+ </article>;
+}
+
 function CampoBuscar({value,onChange}:{value:string;onChange:(v:string)=>void}){return <label><span className="mb-1 block text-[9.5px] font-semibold text-ink-muted">Buscar paciente o CI</span><div className="relative"><Search size={13} className="absolute left-3 top-2.5 text-ink-muted"/><input value={value} onChange={e=>onChange(e.target.value)} className="w-full rounded-lg border border-surface-border bg-transparent py-2 pl-8 pr-3 text-[11px] text-ink dark:border-surface-border-dark dark:text-ink-dark"/></div></label>}
 function Selector({label,value,onChange,opciones}:{label:string;value:string;onChange:(v:string)=>void;opciones:Record<string,string>}){return <label><span className="mb-1 block text-[9.5px] font-semibold text-ink-muted">{label}</span><select value={value} onChange={e=>onChange(e.target.value)} className="w-full rounded-lg border border-surface-border bg-surface-card px-3 py-2 text-[11px] text-ink dark:border-surface-border-dark dark:bg-surface-card-dark dark:text-ink-dark"><option value="">Todos</option>{Object.entries(opciones).map(([v,t])=><option key={v} value={v}>{t}</option>)}</select></label>}
 function Fecha({label,value,onChange}:{label:string;value:string;onChange:(v:string)=>void}){return <label><span className="mb-1 block text-[9.5px] font-semibold text-ink-muted">{label}</span><input type="date" value={value} onChange={e=>onChange(e.target.value)} className="w-full rounded-lg border border-surface-border bg-surface-card px-3 py-2 text-[11px] text-ink dark:border-surface-border-dark dark:bg-surface-card-dark dark:text-ink-dark"/></label>}

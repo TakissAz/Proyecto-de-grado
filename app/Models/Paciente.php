@@ -4,14 +4,16 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Auth;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 
 class Paciente extends Model
 {
-    use HasFactory, SoftDeletes, LogsActivity;
+    use HasFactory, LogsActivity, SoftDeletes;
 
     protected $primaryKey = 'id_paciente';
 
@@ -26,6 +28,9 @@ class Paciente extends Model
 
     protected $fillable = [
         'user_id',
+        'creado_por',
+        'actualizado_por',
+        'origen_registro',
         'nombres',
         'apellido_paterno',
         'apellido_materno',
@@ -49,6 +54,48 @@ class Paciente extends Model
     public function user()
     {
         return $this->belongsTo(User::class, 'user_id');
+    }
+
+    public function creadoPorUsuario(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'creado_por');
+    }
+
+    public function actualizadoPorUsuario(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'actualizado_por');
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (Paciente $paciente): void {
+            $actor = Auth::user();
+
+            if ($actor) {
+                $paciente->creado_por ??= $actor->getKey();
+                $paciente->actualizado_por ??= $actor->getKey();
+                $paciente->origen_registro = self::origenDelActor($actor);
+            } else {
+                $paciente->origen_registro ??= 'sistema';
+            }
+        });
+
+        static::updating(function (Paciente $paciente): void {
+            if ($actor = Auth::user()) {
+                $paciente->actualizado_por = $actor->getKey();
+            }
+        });
+    }
+
+    private static function origenDelActor(User $actor): string
+    {
+        foreach (['nutricionista', 'endocrinologo', 'administrador', 'paciente'] as $rol) {
+            if ($actor->tieneRol($rol)) {
+                return $rol;
+            }
+        }
+
+        return 'sistema';
     }
 
     public function consultasEndocrinologicas()
@@ -155,6 +202,7 @@ class Paciente extends Model
     {
         return $this->hasMany(ObjetivoNutricional::class, 'id_paciente', 'id_paciente');
     }
+
     public function requerimientosNutricionales(): HasMany
     {
         return $this->hasMany(RequerimientoNutricional::class, 'id_paciente', 'id_paciente');
@@ -173,24 +221,36 @@ class Paciente extends Model
     {
         return $this->hasMany(PlanAlimentario::class, 'id_paciente', 'id_paciente');
     }
+
+    public function disponibilidadesHorariasComidas(): HasMany
+    {
+        return $this->hasMany(DisponibilidadHorariaComida::class, 'id_paciente', 'id_paciente');
+    }
+
     public function derivacionesNutricionales(): HasMany
     {
         return $this->hasMany(DerivacionNutricional::class, 'id_paciente', 'id_paciente');
     }
+
     public function seguimientosComidas(): HasMany
     {
         return $this->hasMany(SeguimientoComida::class, 'id_paciente', 'id_paciente');
     }
+
     public function retroalimentacionesPaciente(): HasMany
     {
         return $this->hasMany(RetroalimentacionPaciente::class, 'id_paciente', 'id_paciente');
     }
+
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
             ->useLogName('pacientes')
             ->logOnly([
                 'user_id',
+                'creado_por',
+                'actualizado_por',
+                'origen_registro',
                 'nombres',
                 'apellido_paterno',
                 'apellido_materno',

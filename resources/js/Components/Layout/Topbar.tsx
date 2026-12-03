@@ -4,6 +4,7 @@ import { useState } from 'react';
 import ThemeToggle from './theme-toggle';
 import type { PageProps } from '@/types';
 import type { RolActivo } from './app-layout';
+import { visitaSuave } from '@/Config/inertia';
 
 interface TopbarProps {
     title: string;
@@ -103,7 +104,7 @@ export default function Topbar({ title, rol, onMenuClick }: TopbarProps) {
                             <div className="flex justify-between border-b border-surface-border p-3 dark:border-surface-border-dark">
                                 <b className="text-xs text-ink dark:text-ink-dark">Notificaciones</b>
                                 {!!notificaciones?.total_no_leidas && (
-                                    <button className={`text-[10px] font-semibold ${t.notifBtn}`} onClick={() => router.post('/notificaciones/leer-todas')}>
+                                    <button className={`text-[10px] font-semibold ${t.notifBtn}`} onClick={() => router.post('/notificaciones/leer-todas', {}, visitaSuave)}>
                                         Marcar todas como leídas
                                     </button>
                                 )}
@@ -117,7 +118,7 @@ export default function Topbar({ title, rol, onMenuClick }: TopbarProps) {
                                     ? notificaciones.ultimas.map(n => (
                                         <button
                                             key={n.id_notificacion_interna}
-                                            onClick={() => { router.post(`/notificaciones/${n.id_notificacion_interna}/leer`); setOpen(false); }}
+                                            onClick={() => { router.post(`/notificaciones/${n.id_notificacion_interna}/leer`, {}, visitaSuave); setOpen(false); }}
                                             className="block w-full border-b border-surface-border p-3 text-left hover:bg-black/[0.02] dark:border-surface-border-dark dark:hover:bg-white/[0.02]"
                                         >
                                             <div className="flex items-start gap-2">

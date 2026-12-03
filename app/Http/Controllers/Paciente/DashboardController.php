@@ -27,6 +27,7 @@ class DashboardController extends Controller
             'citasPaciente' => $data['citasPaciente'],
             'historialPlanes' => $data['historialPlanes'],
             'retroalimentaciones' => $data['retroalimentaciones'],
+            'disponibilidadHoraria' => $data['disponibilidadHoraria'],
         ]);
     }
 
@@ -39,6 +40,7 @@ class DashboardController extends Controller
             'planAlimentario' => $data['planAlimentario'],
             'resumenAdherencia' => $data['resumenAdherencia'],
             'seguimientoSintomas' => $data['seguimientoSintomas'],
+            'disponibilidadHoraria' => $data['disponibilidadHoraria'],
         ]);
     }
 
@@ -61,6 +63,7 @@ class DashboardController extends Controller
     {
         $data = $this->portal->obtenerDashboard($request->user());
         $paciente = $request->user()->paciente()->first();
+
         return Inertia::render('Paciente/Progreso', [
             'paciente' => $data['paciente'],
             'progresoPaciente' => $data['progresoPaciente'],
@@ -72,6 +75,7 @@ class DashboardController extends Controller
     {
         $data = $this->portal->obtenerDashboard($request->user());
         $paciente = $request->user()->paciente()->first();
+
         return Inertia::render('Paciente/Sintomas', [
             'paciente' => $data['paciente'],
             'seguimientoSintomas' => $data['seguimientoSintomas'],
@@ -82,6 +86,7 @@ class DashboardController extends Controller
     public function listaCompras(Request $request): Response
     {
         $data = $this->portal->obtenerDashboard($request->user());
+
         return Inertia::render('Paciente/ListaCompras', ['paciente' => $data['paciente'], 'planAlimentario' => $data['planAlimentario'], 'listaCompras' => $data['listaCompras']]);
     }
 

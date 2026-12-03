@@ -17,14 +17,22 @@ interface Props {
     diagnostico: DiagnosticoRiData | null;
     idPaciente: number;
     onRegistrar: () => void;
+    onNuevaVersion: () => void;
     onEditar: () => void;
 }
 
-export default function TarjetaDiagnosticoRi({ evaluacion, diagnostico, idPaciente, onRegistrar }: Props) {
+export default function TarjetaDiagnosticoRi({ evaluacion, diagnostico, idPaciente, onRegistrar, onNuevaVersion }: Props) {
     const [editandoClinico, setEditandoClinico] = useState(false);
     const [mostrarResultados, setMostrarResultados] = useState(false);
     const tieneAnalisis = Boolean(diagnostico && (diagnostico.generado_por_motor_experto === true || diagnostico.confianza_experta != null));
     const validacionResuelta = diagnostico ? ['aprobado', 'validado', 'rechazado'].includes(diagnostico.estado_validacion_experta ?? '') : false;
+    const hayDatosClinicos = [
+        evaluacion.id_glucosa_insulina,
+        evaluacion.id_perfil_lipidico,
+        evaluacion.id_evaluacion_fisica,
+    ].some((id) => id != null);
+    const cambiosPendientes = evaluacion.cambios_pendientes ?? [];
+    const requiereNuevaVersion = Boolean(diagnostico && cambiosPendientes.length > 0);
 
     return (
         <div className="p-5 space-y-4">
@@ -50,7 +58,10 @@ export default function TarjetaDiagnosticoRi({ evaluacion, diagnostico, idPacien
                                     {diagnostico.resistencia_confirmada ? 'Confirmada' : 'Registrada'}
                                 </Badge>
                             ) : (
-                                <Badge color="gray">Pendiente</Badge>
+                                <Badge color="gray">{hayDatosClinicos ? 'Pendiente' : 'Sin datos'}</Badge>
+                            )}
+                            {diagnostico && (diagnostico.total_versiones ?? 1) > 1 && (
+                                <Badge color="purple">Versión {diagnostico.total_versiones}</Badge>
                             )}
                         </div>
                     </div>
@@ -73,28 +84,38 @@ export default function TarjetaDiagnosticoRi({ evaluacion, diagnostico, idPacien
                         >
                             <Edit size={12} strokeWidth={1.8} /> Editar valoración médica
                         </button>
+                        {requiereNuevaVersion && <Boton variante="outline" tamano="sm" onClick={onNuevaVersion}>
+                            <Plus size={13} strokeWidth={1.8} /> Nueva versión
+                        </Boton>}
                     </div>
-                ) : (
+                ) : hayDatosClinicos ? (
                     <Boton variante="primary" tamano="sm" onClick={onRegistrar}>
                         <Plus size={13} strokeWidth={1.8} /> Registrar diagnóstico
                     </Boton>
-                )}
+                ) : null}
             </div>
 
-            {/* ── Sugerencia del motor ── */}
-            <PanelSugerenciaRi evaluacion={evaluacion} />
+            {/* La sugerencia actual solo se muestra antes de guardar una versión. */}
+            {!diagnostico && (hayDatosClinicos ? <PanelSugerenciaRi evaluacion={evaluacion} /> : (
+                <EstadoSinDatos texto="Registra laboratorio metabólico o evaluación física para habilitar la propuesta del sistema." />
+            ))}
+
+            {requiereNuevaVersion && <CambiosPendientes cambios={cambiosPendientes} onNuevaVersion={onNuevaVersion} />}
 
             {/* ── Panel de confirmación ── */}
             {diagnostico && (
                 <>
                     <div className="border-t border-surface-border dark:border-surface-border-dark" />
+                    {requiereNuevaVersion && <AvisoVersionHistorica />}
                     <PanelConfirmacionRi diagnostico={diagnostico} />
 
                     <div className="border-t border-surface-border dark:border-surface-border-dark" />
 
                     {/* ── Sistema experto ── */}
                     <div className="space-y-3">
-                        {validacionResuelta ? (
+                        {requiereNuevaVersion ? (
+                            <BloqueoAnalisisActual onNuevaVersion={onNuevaVersion} />
+                        ) : validacionResuelta ? (
                             <div className="flex items-center gap-2 rounded-xl border border-brand-green/20 bg-brand-green/5 px-4 py-2.5 dark:bg-brand-green/[0.06]">
                                 <span className="text-[11.5px] text-ink dark:text-ink-dark">La valoración asistida ya fue revisada por el especialista.</span>
                             </div>
@@ -102,7 +123,6 @@ export default function TarjetaDiagnosticoRi({ evaluacion, diagnostico, idPacien
                             <BotonEjecutarSistemaExperto
                                 url={`/endocrinologo/sistema-experto/resistencia-insulina/${diagnostico.id_diagnostico_ri}/ejecutar`}
                                 label="Generar análisis metabólico asistido"
-                                successMessage="El análisis metabólico fue generado correctamente."
                                 onSuccess={() => router.reload({ only: ['perfil'] })}
                             />
                         ) : null}
@@ -164,3 +184,19 @@ export default function TarjetaDiagnosticoRi({ evaluacion, diagnostico, idPacien
         </div>
     );
 }
+
+function EstadoSinDatos({ texto }: { texto: string }) {
+    return (
+        <div className="rounded-xl border border-dashed border-surface-border px-4 py-5 text-center dark:border-surface-border-dark">
+            <p className="text-[12px] font-semibold text-ink dark:text-ink-dark">Aún no hay datos para generar este diagnóstico</p>
+            <p className="mt-1 text-[10.5px] text-ink-muted dark:text-ink-muted-dark">{texto}</p>
+        </div>
+    );
+}
+
+function CambiosPendientes({ cambios, onNuevaVersion }: { cambios: string[]; onNuevaVersion: () => void }) {
+    return <div className="rounded-xl border border-brand-orange/25 bg-brand-orange/[0.05] p-4 dark:bg-brand-orange/[0.08]"><p className="text-[12px] font-semibold text-ink dark:text-ink-dark">Hay datos actuales sin incorporar al diagnóstico</p><p className="mt-0.5 text-[10.5px] text-ink-muted dark:text-ink-muted-dark">Se modificó: {cambios.join(' · ')}. La nueva versión tomará estos registros de la paciente.</p><Boton variante="outline" tamano="sm" className="mt-3" onClick={onNuevaVersion}><Plus size={13} strokeWidth={1.8} /> Generar nueva versión</Boton></div>;
+}
+
+function AvisoVersionHistorica() { return <div className="rounded-xl border border-info/20 bg-info/[0.04] px-4 py-3 text-[10.5px] text-ink-muted dark:text-ink-muted-dark"><b className="text-ink dark:text-ink-dark">Versión histórica:</b> los valores mostrados abajo pertenecen al diagnóstico ya registrado. Los datos actuales se usarán al generar la nueva versión.</div>; }
+function BloqueoAnalisisActual({ onNuevaVersion }: { onNuevaVersion: () => void }) { return <div className="rounded-xl border border-brand-orange/25 bg-brand-orange/[0.05] px-4 py-3"><p className="text-[11.5px] font-semibold text-ink dark:text-ink-dark">Primero actualiza la versión diagnóstica</p><p className="mt-1 text-[10.5px] text-ink-muted dark:text-ink-muted-dark">El sistema experto no analizará datos antiguos cuando existen registros metabólicos más recientes.</p><Boton variante="outline" tamano="sm" className="mt-3" onClick={onNuevaVersion}><Plus size={13} strokeWidth={1.8} /> Crear versión con datos actuales</Boton></div>; }

@@ -4,13 +4,14 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\Auth\AccessLogService;
+use App\Services\Auth\RoleRedirectService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Laravel\Socialite\Facades\Socialite;
 use RuntimeException;
 use Throwable;
-use App\Services\Auth\AccessLogService;
 
 class GoogleAuthController extends Controller
 {
@@ -19,7 +20,11 @@ class GoogleAuthController extends Controller
         return Socialite::driver('google')->redirect();
     }
 
-    public function callback(Request $request, AccessLogService $accessLogService): RedirectResponse
+    public function callback(
+        Request $request,
+        AccessLogService $accessLogService,
+        RoleRedirectService $roleRedirectService
+    ): RedirectResponse
     {
         try {
             $googleUser = Socialite::driver('google')->user();
@@ -65,7 +70,9 @@ class GoogleAuthController extends Controller
             $request->session()->regenerate();
             $accessLogService->registrarIngreso($user, $request, 'google');
 
-            return redirect()->intended(route('dashboard', absolute: false));
+            return redirect()->to(
+                $roleRedirectService->destinoTrasAutenticacion($user, $request)
+            );
         } catch (Throwable $exception) {
             report($exception);
 

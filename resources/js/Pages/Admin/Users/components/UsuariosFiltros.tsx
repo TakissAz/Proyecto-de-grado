@@ -1,18 +1,17 @@
 declare const route: any;
 
 import { Filter, Plus, Search, X } from 'lucide-react';
-import { BotonLink } from '@/Components/ui/boton';
 import type { RoleOption } from './types';
 
 interface Props {
     total: number; buscar: string; estado: string; rol: string; roles: RoleOption[];
     onBuscarChange: (value: string) => void; onEstadoChange: (value: string) => void;
-    onRolChange: (value: string) => void; onSubmit: () => void; onLimpiar: () => void;
+    onRolChange: (value: string) => void; onSubmit: () => void; onLimpiar: () => void; onNuevoUsuario: () => void;
 }
 
 const control = 'rounded-lg border border-surface-border bg-[#FAF9F6] py-1.5 text-xs text-ink outline-none transition-colors focus:border-brand-green/50 focus:ring-0 dark:border-surface-border-dark dark:bg-[#20232B] dark:text-ink-dark';
 
-export default function UsuariosFiltros({ total, buscar, estado, rol, roles, onBuscarChange, onEstadoChange, onRolChange, onSubmit, onLimpiar }: Props) {
+export default function UsuariosFiltros({ total, buscar, estado, rol, roles, onBuscarChange, onEstadoChange, onRolChange, onSubmit, onLimpiar, onNuevoUsuario }: Props) {
     const hayFiltros = Boolean(buscar || estado || rol);
     return (
         <div className="px-5 pb-4 pt-5">
@@ -21,7 +20,7 @@ export default function UsuariosFiltros({ total, buscar, estado, rol, roles, onB
                     <h3 className="text-[15px] font-semibold text-ink dark:text-ink-dark">Directorio de usuarios</h3>
                     <p className="mt-0.5 text-[11.5px] text-ink-muted dark:text-ink-muted-dark">{total} cuenta{total !== 1 ? 's' : ''} registrada{total !== 1 ? 's' : ''} en el sistema</p>
                 </div>
-                <BotonLink href={route('admin.users.create')} variante="primary" tamano="md"><Plus size={14} strokeWidth={1.8} /> Nuevo usuario</BotonLink>
+                <button type="button" onClick={onNuevoUsuario} className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-brand-green px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-brand-green-dark"><Plus size={14} strokeWidth={1.8} /> Nuevo usuario</button>
             </div>
             <form onSubmit={(event) => { event.preventDefault(); onSubmit(); }} className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
                 <div className="relative min-w-0 flex-1">

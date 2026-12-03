@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Head } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import clsx from 'clsx';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Alerta from '@/Components/ui/alerta';
@@ -14,6 +14,7 @@ import {
   Plus, Search, X, SquarePen, Eye, Filter,
   Flame, Power, PowerOff, CookingPot,
 } from 'lucide-react';
+import { visitaSuave } from '@/Config/inertia';
 
 export interface RecetaRow {
   id_receta: number;
@@ -121,7 +122,7 @@ export default function Index({ recetas, filtros, flash, alimentos }: Props) {
 
   function handleRecetaEditada() {
     cerrarModalEditar();
-    window.location.reload();
+    router.reload(visitaSuave);
   }
 
   function aplicarFiltros(pagina = 1, estadoOverride?: string) {
@@ -130,32 +131,17 @@ export default function Index({ recetas, filtros, flash, alimentos }: Props) {
     const est = estadoOverride !== undefined ? estadoOverride : estadoRef.current;
     if (est) params.set('estado', est);
     params.set('page', String(pagina));
-    window.location.href = `/nutricionista/recetas?${params.toString()}`;
+    router.get('/nutricionista/recetas', Object.fromEntries(params.entries()), visitaSuave);
   }
 
   function limpiarFiltros() {
     setBuscar('');
     setEstado('');
-    window.location.href = '/nutricionista/recetas';
+    router.get('/nutricionista/recetas', {}, visitaSuave);
   }
 
   function cambiarEstado(idReceta: number, accion: 'activar' | 'inactivar') {
-    const form = document.createElement('form');
-    form.method = 'POST';
-    form.action = `/nutricionista/recetas/${idReceta}/${accion}`;
-    form.style.display = 'none';
-
-    const csrf = document.createElement('input');
-    csrf.name = '_token';
-    csrf.value = (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement)?.content ?? '';
-
-    const method = document.createElement('input');
-    method.name = '_method';
-    method.value = 'PATCH';
-
-    form.append(csrf, method);
-    document.body.appendChild(form);
-    form.submit();
+    router.patch(`/nutricionista/recetas/${idReceta}/${accion}`, {}, visitaSuave);
   }
 
   return (
@@ -163,7 +149,6 @@ export default function Index({ recetas, filtros, flash, alimentos }: Props) {
       <Head title="Recetas - Nutricionista" />
 
       <div className="space-y-5">
-        {flash?.success && <Alerta tipo="success">{flash.success}</Alerta>}
         {flash?.error && <Alerta tipo="error">{flash.error}</Alerta>}
 
         <div className="card-elevated overflow-hidden">

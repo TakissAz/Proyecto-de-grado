@@ -22,6 +22,7 @@ class StoreUserRequest extends FormRequest
                 'required',
                 'string',
                 'max:255',
+                "regex:/^[\\pL\\s'\-]+$/u",
             ],
             'email' => [
                 'required',
@@ -50,6 +51,7 @@ class StoreUserRequest extends FormRequest
     {
         return [
             'name.required' => 'El nombre del usuario es obligatorio.',
+            'name.regex' => 'El nombre solo puede contener letras, espacios, apóstrofes y guiones.',
             'email.required' => 'El correo electrónico es obligatorio.',
             'email.email' => 'El correo electrónico no tiene un formato válido.',
             'email.unique' => 'Ya existe un usuario con este correo electrónico.',

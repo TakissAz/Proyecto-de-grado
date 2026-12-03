@@ -21,17 +21,15 @@ export default function SeguimientoSintomasCard({ seguimiento, historial, compac
     const [form, setForm] = useState<Form>(seguimiento.registro_hoy ? Object.fromEntries(Object.keys(vacio).map(k => [k, seguimiento.registro_hoy?.[k as keyof Registro] ?? vacio[k as keyof Form]])) as Form : vacio);
     const [guardando, setGuardando] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const [exito, setExito] = useState(false);
     const [paso, setPaso] = useState<'dia' | 'descanso' | 'detalle'>('dia');
 
     const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm(p => ({ ...p, [k]: v }));
     const guardar = async () => {
-        setGuardando(true); setError(null); setExito(false);
+        setGuardando(true); setError(null);
         try {
             const token = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
             const r = await fetch('/paciente/seguimiento-sintomas', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': token }, body: JSON.stringify(form) });
             if (!r.ok) { const data = await r.json(); throw new Error(r.status === 422 ? 'Revisa los datos ingresados.' : data.message ?? 'No se pudo guardar.'); }
-            setExito(true);
             onGuardado?.();
             router.reload({ only: ['seguimientoSintomas'] });
         } catch (e) { setError(e instanceof Error ? e.message : 'No se pudo guardar.'); } finally { setGuardando(false); }
@@ -69,8 +67,8 @@ export default function SeguimientoSintomasCard({ seguimiento, historial, compac
             )}
 
             {/* Formulario */}
-            <div className="rounded-2xl border border-surface-border bg-gradient-to-br from-category-dairy/[0.035] via-transparent to-brand-green/[0.04] p-4 sm:p-5 dark:border-surface-border-dark dark:from-category-dairy/[0.07] dark:to-brand-green/[0.06]">
-                <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-[9px] font-bold uppercase tracking-[.15em] text-category-dairy">Check-in diario</p><h3 className="mt-0.5 text-[16px] font-bold text-ink dark:text-ink-dark">¿Cómo estuvo tu día?</h3><p className="mt-1 text-[10.5px] text-ink-muted dark:text-ink-muted-dark">Elige solo lo que quieras compartir. Cada respuesta suma contexto.</p></div><div className="rounded-xl border border-brand-green/15 bg-surface-card/80 px-3 py-2 text-right dark:bg-surface-card-dark/80"><p className="text-[9px] text-ink-muted dark:text-ink-muted-dark">Tu check-in</p><p className="text-[13px] font-bold text-brand-green-dark dark:text-brand-green">{respondidos}/12 <span className="text-[9px] font-normal">respuestas</span></p></div></div>
+            <div className="rounded-2xl border border-surface-border bg-black/[0.012] p-4 sm:p-5 dark:border-surface-border-dark dark:bg-white/[0.015]">
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-surface-border/70 pb-4 dark:border-surface-border-dark/70"><div className="flex items-start gap-2.5"><div className="mt-0.5 flex h-8 w-8 items-center justify-center rounded-lg bg-category-dairy/12 text-category-dairy"><SmilePlus size={15}/></div><div><p className="text-[9px] font-bold uppercase tracking-[.15em] text-category-dairy">Check-in diario</p><h3 className="mt-0.5 text-[16px] font-bold text-ink dark:text-ink-dark">¿Cómo estuvo tu día?</h3><p className="mt-1 text-[10.5px] text-ink-muted dark:text-ink-muted-dark">Comparte solo lo importante; cada respuesta ayuda a entender tu progreso.</p></div></div><div className="rounded-lg border border-surface-border bg-surface-card px-3 py-2 text-right dark:border-surface-border-dark dark:bg-surface-card-dark"><p className="text-[9px] text-ink-muted dark:text-ink-muted-dark">Respondidas</p><p className="text-[13px] font-bold text-brand-green-dark dark:text-brand-green">{respondidos}<span className="text-[9px] font-normal text-ink-muted dark:text-ink-muted-dark"> / 12</span></p></div></div>
                 <div className="mt-5 grid grid-cols-3 gap-2">{pasos.map(({ id, label, icon: Icon }) => <button key={id} type="button" onClick={() => setPaso(id)} className={clsx('flex items-center justify-center gap-2 rounded-xl border px-2 py-2.5 text-[10px] font-bold transition', paso === id ? 'border-category-dairy/35 bg-category-dairy/12 text-category-dairy shadow-sm' : 'border-surface-border bg-surface-card/70 text-ink-muted hover:border-category-dairy/20 dark:border-surface-border-dark dark:bg-surface-card-dark/60 dark:text-ink-muted-dark')}><Icon size={14}/>{label}</button>)}</div>
 
                 {paso === 'dia' && <div className="mt-5"><div className="mb-3 flex items-center gap-2"><SmilePlus size={15} className="text-category-dairy"/><div><p className="text-[12px] font-bold text-ink dark:text-ink-dark">Comida y sensaciones</p><p className="text-[9.5px] text-ink-muted dark:text-ink-muted-dark">Cuéntanos qué se pareció más a tu día.</p></div></div><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -103,7 +101,6 @@ export default function SeguimientoSintomasCard({ seguimiento, historial, compac
                 </div></div>}
 
                 {error && <div className="mt-3 rounded-xl border border-category-fruits/20 bg-category-fruits/5 px-4 py-2.5 text-[11.5px] text-category-fruits">{error}</div>}
-                {exito && <div className="mt-3 rounded-xl border border-brand-green/20 bg-brand-green/5 px-4 py-2.5 text-[11.5px] text-brand-green-dark dark:text-brand-green">✓ Registrado correctamente.</div>}
 
                 <div className="mt-4">
                     <Boton variante="primary" tamano="sm" onClick={guardar} disabled={guardando}>

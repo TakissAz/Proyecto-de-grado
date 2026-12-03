@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Endocrinologo;
 use App\Http\Controllers\Controller;
 use App\Models\HistoriaHiperandrogenica;
 use App\Models\Paciente;
+use App\Support\Endocrinologia\ContextoConsultaEndocrinologica;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -13,6 +14,10 @@ use Inertia\Response;
 
 class HiperandrogenismoController extends Controller
 {
+    public function __construct(private readonly ContextoConsultaEndocrinologica $contextoConsulta)
+    {
+    }
+
     private function normalizarProgresion(mixed $valor): ?string
     {
         if ($valor === null || $valor === '') {
@@ -30,7 +35,7 @@ class HiperandrogenismoController extends Controller
     private function reglas(): array
     {
         return [
-            'id_consulta_endocrinologica' => ['required', 'integer', 'exists:consultas_endocrinologicas,id_consulta_endocrinologica'],
+            'id_consulta_endocrinologica' => ['nullable', 'integer'],
             'acne'                        => ['boolean'],
             'acne_grado'                  => ['nullable', 'string', Rule::in(['no_aplica', 'leve', 'moderado', 'severo'])],
             'hirsutismo'                  => ['boolean'],
@@ -48,9 +53,10 @@ class HiperandrogenismoController extends Controller
     {
         $request->merge(['progresion_sintomas' => $this->normalizarProgresion($request->input('progresion_sintomas'))]);
         $validated = $request->validate($this->reglas());
+        $consulta = $this->contextoConsulta->resolver($paciente, isset($validated['id_consulta_endocrinologica']) ? (int) $validated['id_consulta_endocrinologica'] : null);
 
         HistoriaHiperandrogenica::create([
-            'id_consulta_endocrinologica' => $validated['id_consulta_endocrinologica'],
+            'id_consulta_endocrinologica' => $consulta->id_consulta_endocrinologica,
             'id_paciente'                 => $paciente->id_paciente,
             'acne'                        => $validated['acne'] ?? false,
             'acne_grado'                  => $validated['acne_grado'] ?? 'no_aplica',

@@ -45,6 +45,23 @@ class PersistenciaDiagnosticoExpertoServiceTest extends TestCase
         $this->assertSame('Compatible con PMOS fenotipo A', $diagnostico->conclusion_medica);
     }
 
+    public function test_guardar_pmos_asigna_fenotipo_no_clasificado_cuando_el_motor_no_lo_devuelve(): void
+    {
+        $diagnostico = $this->diagnosticoPmos();
+        $respuesta = $this->respuestaPmos();
+        $respuesta['resultado']['diagnostico_confirmado'] = false;
+        $respuesta['resultado']['fenotipo_pmos'] = null;
+        $respuesta['resultado']['criterios_cumplidos'] = [];
+        $respuesta['resultado']['total_criterios_rotterdam'] = 0;
+
+        $this->servicio->guardarPmos($diagnostico, $respuesta);
+
+        $this->assertFalse($diagnostico->diagnostico_confirmado);
+        $this->assertSame('no_clasificado', $diagnostico->fenotipo_pmos);
+        $this->assertSame([], $diagnostico->criterios_rotterdam_cumplidos);
+        $this->assertSame(0, $diagnostico->total_criterios_rotterdam);
+    }
+
     public function test_guardar_pmos_no_sobrescribe_validacion_resuelta(): void
     {
         $diagnostico = $this->diagnosticoPmos([

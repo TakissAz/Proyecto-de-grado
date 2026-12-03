@@ -281,6 +281,7 @@ export interface EvaluacionPmosData {
     diagnostico_sugerido: 'compatible_pmos' | 'pendiente_descartar_diferenciales' | 'datos_insuficientes' | 'no_compatible';
     fenotipo_sugerido?: string | null;
     alertas_datos_faltantes: string[];
+    cambios_pendientes?: string[];
     id_historia_menstrual?: number | null;
     id_historia_hiperandrogenica?: number | null;
     id_perfil_androgenico?: number | null;
@@ -290,6 +291,7 @@ export interface EvaluacionPmosData {
 
 export interface DiagnosticoPmosData {
     id_diagnostico_pmos: number;
+    total_versiones?: number;
     id_consulta_endocrinologica: number;
     fecha_diagnostico: string;
     cumple_alteracion_ovulatoria: boolean;
@@ -331,6 +333,7 @@ export interface EvaluacionRiData {
     diagnostico_sugerido: 'compatible_resistencia_insulina' | 'sospecha_clinica_pendiente_confirmacion' | 'datos_insuficientes' | 'no_compatible';
     riesgo_sugerido: 'bajo' | 'moderado' | 'alto';
     alertas_datos_faltantes: string[];
+    cambios_pendientes?: string[];
     id_glucosa_insulina?: number | null;
     id_perfil_lipidico?: number | null;
     id_evaluacion_fisica?: number | null;
@@ -341,6 +344,7 @@ export interface EvaluacionRiData {
 
 export interface DiagnosticoRiData {
     id_diagnostico_ri: number;
+    total_versiones?: number;
     id_consulta_endocrinologica: number;
     fecha_diagnostico: string;
     homa_ir?: number | null;

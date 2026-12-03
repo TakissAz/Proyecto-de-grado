@@ -33,6 +33,7 @@ th{background:#f2f7f5;color:#365d54}
 .image-table td{width:50%;vertical-align:top;text-align:left;border:1px solid #d6e2df;border-radius:7px;padding:7px;background:#fafcfb}
 .eco-image{display:block;max-width:100%;width:100%;height:190px;object-fit:contain;background:#edf3f1;border-radius:4px;margin-bottom:6px}
 .image-caption{font-size:8px;color:#657a75}.image-caption strong{color:#365d54;font-size:9px}
+.distribution-box{margin:8px 0;padding:9px 11px;border:1px solid #d6e2df;background:#fafcfb}.distribution-track{height:13px;background:#e3ebe8;border-radius:7px;overflow:hidden;font-size:0}.distribution-track span{display:inline-block;height:13px}.distribution-track .compatible{background:#d75b4f}.distribution-track .without{background:#45a06d}.distribution-legend{width:100%;border-collapse:collapse;margin-top:5px}.distribution-legend td{border:0;padding:2px 0;text-align:left}.distribution-legend td:last-child{text-align:right}.dot{display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:4px}.dot.compatible{background:#d75b4f}.dot.without{background:#45a06d}.single-state{padding:8px;border-left:4px solid #45a06d;background:#f1faf5;font-weight:bold}.single-state.compatible{border-left-color:#d75b4f;background:#fff3f1;color:#a83f36}
 </style></head><body>
 
 <div class="header">
@@ -67,6 +68,13 @@ th{background:#f2f7f5;color:#365d54}
         <td><div class="num {{ $stats['promedio_vol_oi'] && $stats['promedio_vol_oi'] >= 10 ? 'alto' : '' }}">{{ $stats['promedio_vol_oi'] ? round($stats['promedio_vol_oi'], 1) : '—' }}</div><div class="label">Prom. Vol. OI (mL)</div></td>
     </tr>
 </table>
+
+@if($stats['total'] === 1)
+<div class="distribution-box"><div class="label">Clasificación del estudio incluido</div><div class="single-state {{ $stats['compatibles'] ? 'compatible' : '' }}">{{ $stats['compatibles'] ? 'Morfología compatible con PMOS' : 'Sin criterios morfológicos marcados para PMOS' }}</div><div class="meta">Un resultado binario se presenta como estado clínico y no como porcentaje.</div></div>
+@elseif($stats['total'] > 1)
+@php($sinCriterios=$stats['total']-$stats['compatibles']) @php($pctSinCriterios=100-$stats['porcentaje'])
+<div class="distribution-box"><div class="label">Distribución de los estudios incluidos</div><div class="distribution-track"><span class="compatible" style="width:{{ $stats['porcentaje'] }}%"></span><span class="without" style="width:{{ $pctSinCriterios }}%"></span></div><table class="distribution-legend"><tr><td><span class="dot compatible"></span>Compatibles: <b>{{ $stats['compatibles'] }}</b> ({{ $stats['porcentaje'] }}%)</td><td><span class="dot without"></span>Sin criterios: <b>{{ $sinCriterios }}</b> ({{ $pctSinCriterios }}%)</td></tr></table></div>
+@endif
 
 @if($ultimoRegistro)
 <div class="latest">

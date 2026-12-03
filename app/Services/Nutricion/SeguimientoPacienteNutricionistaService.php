@@ -151,6 +151,7 @@ class SeguimientoPacienteNutricionistaService
                     'nombre_comida' => $comida->nombre_comida,
                     'componentes' => $componentes,
                     'estado_cumplimiento' => $estado,
+                    'registro_tardio' => (bool) ($registro?->registro_tardio ?? false),
                     'porcentaje_consumido' => $registro?->porcentaje_consumido,
                     'nivel_agrado' => $registro?->nivel_agrado,
                     'nivel_saciedad' => $registro?->nivel_saciedad,
@@ -190,7 +191,7 @@ class SeguimientoPacienteNutricionistaService
         if (! $dia->fecha || $dia->fecha->gt($ahora->copy()->startOfDay())) return false;
         if ($dia->fecha->lt($ahora->copy()->startOfDay())) return true;
         if (! $comida->hora_sugerida) return false;
-        return Carbon::parse($dia->fecha->toDateString().' '.$comida->hora_sugerida, 'America/La_Paz')->addHour()->lte($ahora);
+        return Carbon::parse($dia->fecha->toDateString().' '.$comida->hora_sugerida, 'America/La_Paz')->addMinutes(90)->lte($ahora);
     }
 
     private function indicadoresVacios(): array

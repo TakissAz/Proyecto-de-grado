@@ -14,6 +14,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Models\UserRole;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -112,6 +113,22 @@ class DashboardPacienteTest extends TestCase
         );
     }
 
+    public function test_lista_de_compras_se_habilita_desde_el_dia_anterior_al_inicio_del_plan(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-08-17 12:00:00', 'America/La_Paz'));
+        try {
+            [$user, $paciente] = $this->pacienteConUsuario();
+            $plan = $this->plan($paciente, 'aprobado', '2026-08-18');
+            $this->agregarAlimentoAlPlan($plan, 'Avena', 'Carbohidratos', 350, 'g');
+
+            $this->actingAs($user)->get(route('paciente.lista-compras'))->assertInertia(
+                fn (Assert $page) => $page->where('listaCompras.resumen.total_items', 1)
+            );
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
     public function test_portal_devuelve_lista_nula_sin_plan_visible(): void
     {
         [$user, $paciente] = $this->pacienteConUsuario();
@@ -190,11 +207,12 @@ class DashboardPacienteTest extends TestCase
         return [$user, $paciente];
     }
 
-    private function plan(Paciente $paciente, string $estado): PlanAlimentario
+    private function plan(Paciente $paciente, string $estado, ?string $fechaInicio = null): PlanAlimentario
     {
+        $inicio = $fechaInicio ? Carbon::parse($fechaInicio, 'America/La_Paz') : Carbon::today('America/La_Paz');
         return PlanAlimentario::query()->create([
             'id_paciente' => $paciente->getKey(), 'nombre' => "Plan {$estado}",
-            'estado_plan' => $estado, 'fecha_inicio' => '2026-08-18', 'fecha_fin' => '2026-08-24',
+            'estado_plan' => $estado, 'fecha_inicio' => $inicio->toDateString(), 'fecha_fin' => $inicio->copy()->addDays(6)->toDateString(),
             'duracion_dias' => 7, 'calorias_objetivo' => 1600, 'proteinas_objetivo' => 100,
             'carbohidratos_objetivo' => 170, 'grasas_objetivo' => 55, 'fibra_objetivo' => 30,
             'estado' => 'activo',

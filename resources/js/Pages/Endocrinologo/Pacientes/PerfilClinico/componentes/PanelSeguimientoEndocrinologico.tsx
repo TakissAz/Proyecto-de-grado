@@ -1,5 +1,5 @@
 import {
-    Activity, CheckCircle2, Clock3, ShieldCheck, ShieldX, TrendingUp,
+    Activity, CheckCircle2, ShieldCheck, ShieldX, TrendingUp,
     Scale, Droplets, HeartPulse, Sparkles, Minus, ArrowUp, ArrowDown,
 } from 'lucide-react';
 import clsx from 'clsx';
@@ -92,12 +92,6 @@ export default function PanelSeguimientoEndocrinologico({ panel, pacienteId }: {
             <div className="mt-3"><TarjetaSintomas filas={panel.seguimiento.sintomas} /></div>
         </section>
 
-        {/* ── Historial diagnóstico ── */}
-        <section className="card-elevated p-5"><Titulo icon={Clock3} texto="Historial diagnóstico" detalle="Resultados, asistencia experta, correcciones y validaciones" />
-            <div className="relative mt-5 space-y-4 before:absolute before:bottom-2 before:left-[7px] before:top-2 before:w-px before:bg-surface-border dark:before:bg-surface-border-dark">
-                {panel.historial_diagnostico.length ? panel.historial_diagnostico.map(item => <article key={item.id} className="relative pl-7"><span className={clsx('absolute left-0 top-1 h-[15px] w-[15px] rounded-full border-4 border-surface-card dark:border-surface-card-dark', item.confirmado ? 'bg-brand-green' : 'bg-brand-orange')} /><div className="rounded-xl border border-surface-border p-4 dark:border-surface-border-dark"><div className="flex flex-wrap justify-between gap-2"><div><p className="text-[12px] font-bold">{item.tipo}</p><p className="text-[10px] text-ink-muted">{item.fecha ?? 'Sin fecha'} · {item.resultado?.replaceAll('_', ' ') ?? 'Sin clasificación'}</p></div><div className="flex gap-1.5"><Badge texto={item.confirmado ? 'Confirmado' : 'No confirmado'} />{item.generado_por_motor && <Badge texto="Asistencia experta" />}<Badge texto={item.estado_validacion ?? 'pendiente'} /></div></div>{item.conclusion && <p className="mt-2 text-[11px]">{item.conclusion}</p>}{item.observacion_validacion && <p className="mt-2 text-[10px] text-ink-muted">Validación: {item.observacion_validacion}</p>}</div></article>) : <Vacio texto="Todavía no existen diagnósticos registrados." />}
-            </div>
-        </section>
     </div>;
 }
 
@@ -285,5 +279,4 @@ function toNum(v: unknown): number | null {
 
 function EstadoDiagnostico({ nombre, dato }: { nombre: string; dato: Record<string, unknown> | null }) { const ok = Boolean(dato?.confirmado); return <span className={clsx('inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[10px] font-semibold', ok ? 'bg-brand-green/12 text-brand-green-dark dark:text-brand-green' : 'bg-black/[0.04] text-ink-muted dark:bg-white/[0.05]')}>{ok ? <CheckCircle2 size={11} /> : <Activity size={11} />} {nombre}: {dato ? (ok ? 'confirmado' : 'no confirmado') : 'sin registro'}</span> }
 function Titulo({ icon: Icon, texto, detalle }: { icon: typeof Activity; texto: string; detalle: string }) { return <div className="flex items-center gap-3"><div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-green/12 text-brand-green-dark dark:text-brand-green"><Icon size={17} /></div><div><h3 className="text-[13px] font-bold">{texto}</h3><p className="text-[10px] text-ink-muted">{detalle}</p></div></div> }
-function Badge({ texto }: { texto: string }) { return <span className="rounded-md bg-black/[0.045] px-2 py-1 text-[9px] font-semibold capitalize text-ink-muted dark:bg-white/[0.06]">{texto.replaceAll('_', ' ')}</span> }
 function Vacio({ texto }: { texto: string }) { return <p className="px-4 py-4 text-[10px] text-ink-muted dark:text-ink-muted-dark">{texto}</p> }

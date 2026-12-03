@@ -5,10 +5,10 @@ import clsx from 'clsx';
 import { Boton } from '@/Components/ui/boton';
 
 export interface SeguimientoComida {
-    estado_cumplimiento: string; porcentaje_consumido: number | null; nivel_agrado: string | null; desea_repetir: boolean | null; nivel_saciedad: string | null; nivel_hambre_posterior: string | null; ansiedad_posterior: boolean | null; presento_molestia: boolean | null; tipo_molestia: string | null; intensidad_molestia: string | null; dificultad_preparacion: string | null; consiguio_ingredientes: boolean | null; motivo_no_cumplimiento: string | null; comida_reemplazo: string | null; motivo_reemplazo: string | null; comentario_paciente: string | null; sugerencia_paciente: string | null; observacion_para_siguiente_plan: string | null; updated_at: string | null
+    estado_cumplimiento: string; registro_tardio: boolean | null; porcentaje_consumido: number | null; nivel_agrado: string | null; desea_repetir: boolean | null; nivel_saciedad: string | null; nivel_hambre_posterior: string | null; ansiedad_posterior: boolean | null; presento_molestia: boolean | null; tipo_molestia: string | null; intensidad_molestia: string | null; dificultad_preparacion: string | null; consiguio_ingredientes: boolean | null; motivo_no_cumplimiento: string | null; comida_reemplazo: string | null; motivo_reemplazo: string | null; comentario_paciente: string | null; sugerencia_paciente: string | null; observacion_para_siguiente_plan: string | null; updated_at: string | null
 }
 
-interface Props { abierto: boolean; cerrar: () => void; comidaId: number; nombre: string; seguimiento: SeguimientoComida; onSuccess: (seguimiento: SeguimientoComida) => void }
+interface Props { abierto: boolean; cerrar: () => void; comidaId: number; nombre: string; seguimiento: SeguimientoComida; puedeEnviar?: boolean; mensajeHorario?: string; registroTardio?: boolean; onSuccess: (seguimiento: SeguimientoComida) => void }
 const errorDe = (e: unknown) => { const d = (e as AxiosError<{ message?: string; errors?: Record<string, string[]> }>).response?.data; return Object.values(d?.errors ?? {})[0]?.[0] ?? d?.message ?? 'No se pudo guardar el seguimiento.'; };
 
 const selectClass = 'w-full rounded-xl border border-surface-border bg-[#FAF9F6] px-4 py-3 text-[13px] text-ink outline-none transition focus:border-brand-green/50 focus:bg-white focus:ring-2 focus:ring-brand-green/10 dark:border-surface-border-dark dark:bg-[#20232B] dark:text-ink-dark dark:focus:bg-[#242832] appearance-none';
@@ -21,7 +21,7 @@ const prepararFormulario = (seguimiento: SeguimientoComida): SeguimientoComida =
     estado_cumplimiento: seguimiento.estado_cumplimiento === 'pendiente' ? 'completada' : seguimiento.estado_cumplimiento,
 });
 
-export default function ModalSeguimientoComida({ abierto, cerrar, comidaId, nombre, seguimiento, onSuccess }: Props) {
+export default function ModalSeguimientoComida({ abierto, cerrar, comidaId, nombre, seguimiento, puedeEnviar = true, mensajeHorario, registroTardio = false, onSuccess }: Props) {
     const [form, setForm] = useState<SeguimientoComida>(() => prepararFormulario(seguimiento));
     const [guardando, setGuardando] = useState(false);
     const [error, setError] = useState('');
@@ -31,7 +31,12 @@ export default function ModalSeguimientoComida({ abierto, cerrar, comidaId, nomb
 
     const set = <K extends keyof SeguimientoComida>(k: K, v: SeguimientoComida[K]) => setForm(f => ({ ...f, [k]: v }));
     const guardar = async (e: FormEvent) => {
-        e.preventDefault(); setGuardando(true); setError('');
+        e.preventDefault();
+        if (!puedeEnviar) {
+            setError(mensajeHorario ?? 'El envío todavía no está habilitado para esta comida.');
+            return;
+        }
+        setGuardando(true); setError('');
         try {
             const respuesta = await axios.post<{ data: SeguimientoComida }>(`/paciente/comidas-plan/${comidaId}/seguimiento`, { ...form, ansiedad_posterior: !!form.ansiedad_posterior, presento_molestia: !!form.presento_molestia }, { headers: { Accept: 'application/json' } });
             onSuccess(respuesta.data.data);
@@ -63,6 +68,17 @@ export default function ModalSeguimientoComida({ abierto, cerrar, comidaId, nomb
 
                 {/* Formulario scrollable */}
                 <form className="flex-1 space-y-5 overflow-y-auto bg-black/[0.012] px-6 py-5 dark:bg-white/[0.012]" onSubmit={guardar}>
+                    {!puedeEnviar && (
+                        <div className="rounded-xl border border-brand-orange/25 bg-brand-orange/[0.06] px-4 py-3 text-[11px] leading-relaxed text-ink dark:text-ink-dark">
+                            <span className="font-bold text-brand-orange">Puedes completar el formulario.</span>{' '}
+                            {mensajeHorario ?? 'El envío se habilitará cuando corresponda al horario de esta comida.'}
+                        </div>
+                    )}
+                    {registroTardio && puedeEnviar && (
+                        <div className="rounded-xl border border-brand-orange/25 bg-brand-orange/[0.06] px-4 py-3 text-[11px] leading-relaxed text-ink dark:text-ink-dark">
+                            <span className="font-bold text-brand-orange">Registro tardío.</span> Se guardará como tardío para que tu nutricionista lo considere al revisar el seguimiento.
+                        </div>
+                    )}
                     {/* Estado principal — destacado */}
                     <div className="rounded-2xl border border-brand-green/25 bg-gradient-to-r from-brand-green/[0.10] to-brand-green/[0.025] p-4 dark:from-brand-green/[0.13]">
                         <div className="mb-3 flex items-center gap-2"><div className="rounded-lg bg-brand-green/15 p-1.5 text-brand-green-dark dark:text-brand-green"><ClipboardList size={14}/></div><label className="text-[11px] font-bold text-brand-green-dark dark:text-brand-green">¿Cómo te fue con esta comida?</label></div>
@@ -250,9 +266,9 @@ export default function ModalSeguimientoComida({ abierto, cerrar, comidaId, nomb
                     <p className="hidden text-[10px] text-ink-muted sm:block">Tu registro ayuda a personalizar el siguiente plan.</p>
                     <div className="flex items-center gap-3">
                     <Boton type="button" variante="ghost" tamano="sm" onClick={cerrar}>Cancelar</Boton>
-                    <Boton type="submit" variante="primary" tamano="sm" disabled={guardando} onClick={guardar}>
+                    <Boton type="submit" variante="primary" tamano="sm" disabled={guardando || !puedeEnviar} onClick={guardar}>
                         {guardando && <LoaderCircle className="animate-spin" size={14} />}
-                        Guardar seguimiento
+                        {puedeEnviar ? 'Guardar seguimiento' : 'Envío aún no disponible'}
                     </Boton>
                     </div>
                 </div>

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Endocrinologo;
 use App\Http\Controllers\Controller;
 use App\Models\EvaluacionFisicaEndocrina;
 use App\Models\Paciente;
+use App\Support\Endocrinologia\ContextoConsultaEndocrinologica;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -12,10 +13,14 @@ use Inertia\Response;
 
 class EvaluacionFisicaController extends Controller
 {
+    public function __construct(private readonly ContextoConsultaEndocrinologica $contextoConsulta)
+    {
+    }
+
     private function reglas(): array
     {
         return [
-            'id_consulta_endocrinologica' => ['required', 'integer', 'exists:consultas_endocrinologicas,id_consulta_endocrinologica'],
+            'id_consulta_endocrinologica' => ['nullable', 'integer'],
             'peso'                        => ['nullable', 'numeric', 'min:20', 'max:300'],
             'talla'                       => ['nullable', 'numeric', 'min:0.50', 'max:2.50'],
             'circunferencia_cintura'      => ['nullable', 'numeric', 'min:40', 'max:200'],
@@ -55,10 +60,11 @@ class EvaluacionFisicaController extends Controller
     public function store(Request $request, Paciente $paciente): RedirectResponse
     {
         $validated = $request->validate($this->reglas());
+        $consulta = $this->contextoConsulta->resolver($paciente, isset($validated['id_consulta_endocrinologica']) ? (int) $validated['id_consulta_endocrinologica'] : null);
         $indices = $this->calcularIndices($validated);
 
         EvaluacionFisicaEndocrina::create([
-            'id_consulta_endocrinologica' => $validated['id_consulta_endocrinologica'],
+            'id_consulta_endocrinologica' => $consulta->id_consulta_endocrinologica,
             'id_paciente'                 => $paciente->id_paciente,
             'peso'                        => $validated['peso'] ?? null,
             'talla'                       => $validated['talla'] ?? null,

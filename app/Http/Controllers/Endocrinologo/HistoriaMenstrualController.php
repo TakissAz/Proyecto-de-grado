@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Endocrinologo;
 use App\Http\Controllers\Controller;
 use App\Models\HistoriaMenstrual;
 use App\Models\Paciente;
+use App\Support\Endocrinologia\ContextoConsultaEndocrinologica;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -14,10 +15,14 @@ use Inertia\Response;
 
 class HistoriaMenstrualController extends Controller
 {
+    public function __construct(private readonly ContextoConsultaEndocrinologica $contextoConsulta)
+    {
+    }
+
     private function reglas(): array
     {
         return [
-            'id_consulta_endocrinologica' => ['required', 'integer', 'exists:consultas_endocrinologicas,id_consulta_endocrinologica'],
+            'id_consulta_endocrinologica' => ['nullable', 'integer'],
             'fecha_ultima_menstruacion'   => ['nullable', 'date'],
             'edad_menarquia'              => ['nullable', 'integer', 'min:8', 'max:20'],
             'regularidad_ciclo'           => ['nullable', 'string', Rule::in(['regular', 'irregular', 'ausente'])],
@@ -40,9 +45,13 @@ class HistoriaMenstrualController extends Controller
     public function store(Request $request, Paciente $paciente): RedirectResponse
     {
         $validated = $request->validate($this->reglas());
+        $consulta = $this->contextoConsulta->resolver(
+            $paciente,
+            isset($validated['id_consulta_endocrinologica']) ? (int) $validated['id_consulta_endocrinologica'] : null,
+        );
 
         HistoriaMenstrual::create([
-            'id_consulta_endocrinologica'           => $validated['id_consulta_endocrinologica'],
+            'id_consulta_endocrinologica'           => $consulta->id_consulta_endocrinologica,
             'id_paciente'                           => $paciente->id_paciente,
             'fecha_ultima_menstruacion'             => $validated['fecha_ultima_menstruacion'] ?? null,
             'edad_menarquia'                        => $validated['edad_menarquia'] ?? null,

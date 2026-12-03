@@ -109,7 +109,6 @@ class ReporteLaboratoriosPdfController extends Controller
             'filtros' => $filtros,
             'resumen' => $resumen,
             'panelesResumen' => $panelesResumen,
-            'maxResultadosPanel' => max(1, collect($panelesResumen)->max('resultados')),
             'esReporteGeneral' => $panel === null,
             'profesional' => $request->user(),
             'fechaGeneracion' => now(),

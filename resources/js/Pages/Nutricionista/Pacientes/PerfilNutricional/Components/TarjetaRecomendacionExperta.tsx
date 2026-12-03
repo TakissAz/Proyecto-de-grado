@@ -1,13 +1,13 @@
 import axios, { AxiosError } from 'axios';
 import { router } from '@inertiajs/react';
-import { AlertTriangle, BrainCircuit, CheckCircle2, LoaderCircle, ShieldCheck, Sparkles, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, LoaderCircle, ShieldCheck, Sparkles, Stethoscope, XCircle } from 'lucide-react';
 import { useState } from 'react';
 import clsx from 'clsx';
 import { Boton } from '@/Components/ui/boton';
 import { Badge } from '@/Components/ui/badge';
-import { etiqueta, type RecomendacionNutricionalExperta } from '../tipos';
+import { etiqueta, type EstadoActualizacionRecomendacion, type RecomendacionNutricionalExperta } from '../tipos';
 
-interface Props { pacienteId: number; recomendacion: RecomendacionNutricionalExperta | null; requerimientoId?: number; }
+interface Props { pacienteId: number; recomendacion: RecomendacionNutricionalExperta | null; estadoActualizacion: EstadoActualizacionRecomendacion; }
 interface RespuestaApi { success: boolean; message: string; data?: RecomendacionNutricionalExperta; }
 
 const numero = (valor: number | string | null, decimales = 0) => {
@@ -18,25 +18,29 @@ const explicaciones = (valor: string | null): string[] => {
     if (!valor) return [];
     try { const d: unknown = JSON.parse(valor); return Array.isArray(d) ? d.map(String) : [valor]; } catch { return [valor]; }
 };
-const listaHecho = (hechos: Record<string, unknown> | null | undefined, campo: string): string[] => {
-    const v = hechos?.[campo];
+const listaHecho = (hechos: Record<string, unknown> | null | undefined, campo: string, seccion?: string): string[] => {
+    const grupo = seccion && typeof hechos?.[seccion] === 'object' && hechos?.[seccion] !== null
+        ? hechos[seccion] as Record<string, unknown>
+        : null;
+    const v = hechos?.[campo] ?? grupo?.[campo];
     if (Array.isArray(v)) return v.map(String).filter(Boolean);
     if (typeof v === 'string' && v.trim()) return [v.trim()];
     return [];
 };
 
-export default function TarjetaRecomendacionExperta({ pacienteId, recomendacion, requerimientoId }: Props) {
+export default function TarjetaRecomendacionExperta({ pacienteId, recomendacion, estadoActualizacion }: Props) {
     const [procesando, setProcesando] = useState<'generar' | 'aprobado' | 'rechazado' | null>(null);
     const [observacion, setObservacion] = useState(recomendacion?.observacion_validacion ?? '');
     const [mensaje, setMensaje] = useState<string | null>(null);
     const [error, setError] = useState(false);
     const estadoActual = recomendacion?.estado_validacion_experta ?? 'pendiente';
-    const requiereActualizar = Boolean(recomendacion && requerimientoId && Number(recomendacion.id_requerimiento_nutricional) !== Number(requerimientoId));
+    const requiereActualizar = Boolean(recomendacion && estadoActualizacion.requiere_actualizacion);
 
     const recargar = () => router.reload({
         only: [
             'recomendacionExperta',
             'recomendacionExpertaAprobada',
+            'estadoActualizacionRecomendacion',
             'puedeGenerarPlanSemanal',
             'planAlimentarioPrincipal',
             'historialPlanes',
@@ -50,7 +54,7 @@ export default function TarjetaRecomendacionExperta({ pacienteId, recomendacion,
             setMensaje(r.data.message); recargar();
         } catch (e) {
             const f = e as AxiosError<RespuestaApi>; setError(true);
-            setMensaje(f.response?.status === 502 ? 'No se pudo conectar con el sistema experto.' : f.response?.data?.message ?? 'Error al generar.');
+            setMensaje(f.response?.status === 502 ? 'No se pudo generar la orientación clínica.' : f.response?.data?.message ?? 'Error al generar.');
         } finally { setProcesando(null); }
     };
 
@@ -73,12 +77,12 @@ export default function TarjetaRecomendacionExperta({ pacienteId, recomendacion,
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex items-start gap-3">
                     <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-green/15 text-brand-green-dark dark:text-brand-green">
-                        <BrainCircuit size={18} strokeWidth={1.8} />
+                        <Stethoscope size={18} strokeWidth={1.8} />
                     </div>
                     <div>
-                        <h3 className="text-[14px] font-bold text-ink dark:text-ink-dark">Recomendación nutricional experta</h3>
+                        <h3 className="text-[14px] font-bold text-ink dark:text-ink-dark">Orientación nutricional</h3>
                         <p className="text-[11px] text-ink-muted dark:text-ink-muted-dark mt-0.5">
-                            Orientación clínica generada con ZEN Engine a partir del perfil endocrinológico y nutricional.
+                            Propuesta basada en el perfil endocrinológico y nutricional registrado.
                         </p>
                     </div>
                 </div>
@@ -93,10 +97,10 @@ export default function TarjetaRecomendacionExperta({ pacienteId, recomendacion,
             {!recomendacion ? (
                 <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-surface-border py-8 text-center dark:border-surface-border-dark">
                     <Sparkles size={28} strokeWidth={1.2} className="text-brand-green/40" />
-                    <p className="text-[12.5px] text-ink-muted dark:text-ink-muted-dark">Aún no se generó una recomendación nutricional experta.</p>
+                    <p className="text-[12.5px] text-ink-muted dark:text-ink-muted-dark">Aún no se generó una orientación nutricional.</p>
                     <Boton variante="primary" tamano="sm" onClick={generar} disabled={procesando !== null}>
-                        {procesando === 'generar' ? <LoaderCircle size={14} className="animate-spin" /> : <BrainCircuit size={14} strokeWidth={1.8} />}
-                        {procesando === 'generar' ? 'Generando...' : 'Generar recomendación experta'}
+                        {procesando === 'generar' ? <LoaderCircle size={14} className="animate-spin" /> : <Stethoscope size={14} strokeWidth={1.8} />}
+                        {procesando === 'generar' ? 'Generando...' : 'Generar orientación'}
                     </Boton>
                 </div>
             ) : (
@@ -109,10 +113,10 @@ export default function TarjetaRecomendacionExperta({ pacienteId, recomendacion,
                     </div>
 
                     <div className="rounded-xl border border-info/15 bg-info/[0.035] px-4 py-3 text-[10.5px] leading-relaxed text-ink-muted dark:text-ink-muted-dark">
-                        <strong className="text-ink dark:text-ink-dark">¿Por qué se obtuvo este resultado?</strong> El motor cruza el requerimiento vigente con PMOS/RI, medidas corporales, hábitos, alergias, intolerancias y preferencias. Las reglas activadas y su explicación aparecen en la trazabilidad experta.
+                        <strong className="text-ink dark:text-ink-dark">¿Cómo se obtuvo esta orientación?</strong> Se consideran el requerimiento vigente, PMOS/RI, medidas corporales, hábitos, alergias, intolerancias y preferencias registradas.
                     </div>
 
-                    {requiereActualizar && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-orange/25 bg-brand-orange/[0.055] px-4 py-3"><p className="text-[10.5px] font-semibold text-brand-orange">Esta orientación corresponde a un requerimiento anterior y debe volver a ejecutarse.</p><Boton variante="primary" tamano="sm" onClick={generar} disabled={procesando !== null}>{procesando === 'generar' ? <LoaderCircle size={13} className="animate-spin"/> : <BrainCircuit size={13}/>} Actualizar orientación</Boton></div>}
+                    {requiereActualizar && <section className="rounded-xl border border-brand-orange/30 bg-brand-orange/[0.055] p-3.5 dark:bg-brand-orange/[0.07]"><div className="flex flex-wrap items-start justify-between gap-3"><div className="flex min-w-0 items-start gap-2.5"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand-orange/15 text-brand-orange"><AlertTriangle size={14}/></span><div><p className="text-[11.5px] font-bold text-ink dark:text-ink-dark">La orientación necesita actualizarse</p><p className="mt-0.5 text-[10px] text-ink-muted dark:text-ink-muted-dark">La versión anterior se conservará y se tomarán en cuenta los datos actuales.</p></div></div><Boton variante="primary" tamano="sm" onClick={generar} disabled={procesando !== null}>{procesando === 'generar' ? <LoaderCircle size={13} className="animate-spin"/> : <Stethoscope size={13}/>} Generar nueva orientación</Boton></div><ul className="mt-3 space-y-1.5 border-t border-brand-orange/15 pt-2.5 text-[10px] text-ink-muted dark:text-ink-muted-dark">{estadoActualizacion.motivos.map(motivo=><li key={motivo} className="flex gap-1.5"><span className="text-brand-orange">•</span><span>{motivo}</span></li>)}</ul><p className="mt-2.5 text-[9.5px] text-ink-muted dark:text-ink-muted-dark">Después de generar la nueva versión, este aviso se ocultará automáticamente.</p></section>}
 
                     {/* ── Macronutrientes ── */}
                     <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
@@ -141,12 +145,9 @@ export default function TarjetaRecomendacionExperta({ pacienteId, recomendacion,
                         <ListaSeccion titulo="Alertas" items={recomendacion.alertas} color="text-brand-orange" borderColor="border-brand-orange/20" icono={<AlertTriangle size={11} strokeWidth={1.8} />} />
                     </div>
 
-                    {/* ── Trazabilidad ── */}
+                    {/* ── Criterios aplicados ── */}
                     <div className="rounded-xl border border-surface-border bg-black/[0.015] p-4 dark:border-surface-border-dark dark:bg-white/[0.02] space-y-2">
-                        <div className="flex items-center justify-between">
-                            <h4 className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted dark:text-ink-muted-dark">Trazabilidad experta</h4>
-                            <Badge color="gray">{recomendacion.version_motor_experto ?? 'N/D'}</Badge>
-                        </div>
+                        <h4 className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted dark:text-ink-muted-dark">Criterios considerados</h4>
                         <div className="flex flex-wrap gap-1.5">
                             {recomendacion.reglas_activadas?.length
                                 ? recomendacion.reglas_activadas.map((r) => <Badge key={r} color="green">{r}</Badge>)
@@ -246,15 +247,22 @@ function ListaSeccion({ titulo, items, color, borderColor, icono }: { titulo: st
 }
 
 function DatosConsiderados({ hechos }: { hechos?: Record<string, unknown> | null }) {
-    const campos = [['Alergias', 'alergias'], ['Intolerancias', 'intolerancias'], ['Restringidos', 'alimentos_restringidos'], ['No tolerados', 'alimentos_no_tolerados'], ['Preferidos', 'alimentos_preferidos'], ['Comidas pref.', 'comidas_preferidas']];
+    const campos = [
+        ['Alergias', 'alergias', 'restricciones_alimentarias'],
+        ['Intolerancias', 'intolerancias', 'restricciones_alimentarias'],
+        ['Restringidos', 'alimentos_restringidos', 'restricciones_alimentarias'],
+        ['No tolerados', 'alimentos_no_tolerados', 'restricciones_alimentarias'],
+        ['Preferidos', 'alimentos_preferidos', 'preferencias_alimentarias'],
+        ['Comidas pref.', 'comidas_preferidas', 'preferencias_alimentarias'],
+    ];
     return (
         <div className="rounded-xl border border-surface-border bg-black/[0.015] p-4 dark:border-surface-border-dark dark:bg-white/[0.02]">
             <h4 className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted dark:text-ink-muted-dark mb-2">Datos del paciente considerados</h4>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                {campos.map(([titulo, campo]) => (
+                {campos.map(([titulo, campo, seccion]) => (
                     <div key={campo}>
                         <p className="text-[9px] font-semibold uppercase text-ink-muted/60 dark:text-ink-muted-dark/60">{titulo}</p>
-                        <p className="text-[10.5px] text-ink dark:text-ink-dark mt-0.5">{listaHecho(hechos, campo).join(', ') || 'Sin registros'}</p>
+                        <p className="text-[10.5px] text-ink dark:text-ink-dark mt-0.5">{listaHecho(hechos, campo, seccion).join(', ') || 'Sin registros'}</p>
                     </div>
                 ))}
             </div>

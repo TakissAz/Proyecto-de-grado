@@ -1,11 +1,12 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { PageProps } from '@/types';
-import { Head } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import { ArrowLeft, Pencil, CheckCircle, Ban } from 'lucide-react';
 import PacienteResumen from '@/Components/Pacientes/PacienteResumen';
 import { Badge } from '@/Components/ui/badge';
 import { Boton, BotonLink } from '@/Components/ui/boton';
 import Alerta from '@/Components/ui/alerta';
+import { visitaSuave } from '@/Config/inertia';
 
 interface PacienteRow {
     id_paciente: number;
@@ -32,20 +33,7 @@ export default function Show({ paciente, flash }: Props) {
     const id = paciente.id_paciente;
 
     const enviarFormEstado = (url: string) => {
-        const form = document.createElement('form');
-        form.method = 'POST';
-        form.action = url;
-        form.style.display = 'none';
-        const csrf = document.createElement('input');
-        csrf.name = '_token';
-        csrf.value = (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement)?.content ?? '';
-        const method = document.createElement('input');
-        method.name = '_method';
-        method.value = 'PATCH';
-        form.appendChild(csrf);
-        form.appendChild(method);
-        document.body.appendChild(form);
-        form.submit();
+        router.patch(url, {}, visitaSuave);
     };
 
     const actions = (
@@ -74,7 +62,6 @@ export default function Show({ paciente, flash }: Props) {
             <Head title={`Paciente: ${paciente.ci}`} />
 
             <div className="space-y-4">
-                {flash?.success ? <Alerta tipo="success">{flash.success}</Alerta> : null}
                 {flash?.error ? <Alerta tipo="error">{flash.error}</Alerta> : null}
 
                 <PacienteResumen paciente={paciente} actions={actions} badges={badges} />

@@ -54,9 +54,23 @@ class PacienteController extends Controller
     {
         $paciente = $this->pacienteService->cargar($paciente);
         $consultaEndocrino = $paciente->consultasEndocrinologicas()->latest('fecha_consulta')->first();
-        $pmos = $paciente->diagnosticosPmos()->latest('fecha_diagnostico')->first();
-        $resistencia = $paciente->diagnosticosResistenciaInsulina()->latest('fecha_diagnostico')->first();
+        $pmos = $paciente->diagnosticosPmos()
+            ->latest('fecha_diagnostico')
+            ->latest('id_diagnostico_pmos')
+            ->first();
+        $resistencia = $paciente->diagnosticosResistenciaInsulina()
+            ->latest('fecha_diagnostico')
+            ->latest('id_diagnostico_ri')
+            ->first();
         $fisica = $paciente->evaluacionesFisicasEndocrinas()->latest('id_evaluacion_fisica')->first();
+        $glucosaInsulina = $paciente->resultadosGlucosaInsulina()
+            ->latest('fecha_resultado')
+            ->latest('id_glucosa_insulina')
+            ->first();
+        $perfilLipidico = $paciente->resultadosPerfilLipidico()
+            ->latest('fecha_resultado')
+            ->latest('id_perfil_lipidico')
+            ->first();
 
         $diagnosticos = collect([
             $pmos ? [
@@ -76,8 +90,17 @@ class PacienteController extends Controller
         $indicadores = collect([
             $fisica?->imc !== null ? ['etiqueta' => 'IMC', 'valor' => (string) $fisica->imc] : null,
             $fisica?->circunferencia_cintura !== null ? ['etiqueta' => 'Cintura', 'valor' => $fisica->circunferencia_cintura.' cm'] : null,
-            $resistencia?->homa_ir !== null ? ['etiqueta' => 'HOMA-IR', 'valor' => (string) $resistencia->homa_ir] : null,
+            $glucosaInsulina?->homa_ir !== null ? ['etiqueta' => 'HOMA-IR', 'valor' => (string) $glucosaInsulina->homa_ir] : null,
+            $glucosaInsulina?->glucosa_ayunas !== null ? ['etiqueta' => 'Glucosa', 'valor' => $glucosaInsulina->glucosa_ayunas.' mg/dL'] : null,
+            $glucosaInsulina?->hemoglobina_glicosilada !== null ? ['etiqueta' => 'HbA1c', 'valor' => $glucosaInsulina->hemoglobina_glicosilada.' %'] : null,
+            $perfilLipidico?->trigliceridos !== null ? ['etiqueta' => 'Triglicéridos', 'valor' => $perfilLipidico->trigliceridos.' mg/dL'] : null,
+            $perfilLipidico?->hdl !== null ? ['etiqueta' => 'HDL', 'valor' => $perfilLipidico->hdl.' mg/dL'] : null,
         ])->filter()->values();
+        $fechaIndicadores = collect([
+            $fisica?->updated_at,
+            $glucosaInsulina?->updated_at,
+            $perfilLipidico?->updated_at,
+        ])->filter()->max();
 
         return Inertia::render('Nutricionista/Pacientes/Show', [
             'paciente' => new PacienteResource($paciente),
@@ -89,6 +112,7 @@ class PacienteController extends Controller
                 ] : null,
                 'diagnosticos' => $diagnosticos,
                 'indicadores' => $indicadores,
+                'indicadores_actualizados_en' => $fechaIndicadores?->toIso8601String(),
                 'orientacion' => $resistencia?->recomendaciones_medicas ?? $pmos?->recomendaciones_medicas,
             ],
         ]);

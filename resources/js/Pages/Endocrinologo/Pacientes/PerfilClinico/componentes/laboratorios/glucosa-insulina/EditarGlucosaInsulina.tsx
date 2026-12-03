@@ -16,7 +16,6 @@ export default function EditarGlucosaInsulina({ abierto, idPaciente, data: exist
         fecha_resultado: existente.fecha_resultado ?? '',
         glucosa_ayunas: existente.glucosa_ayunas?.toString() ?? '',
         insulina_ayunas: existente.insulina_ayunas?.toString() ?? '',
-        homa_ir: existente.homa_ir?.toString() ?? '',
         hemoglobina_glicosilada: existente.hemoglobina_glicosilada?.toString() ?? '',
         glucosa_2h_ogtt: existente.glucosa_2h_ogtt?.toString() ?? '',
         insulina_2h_ogtt: existente.insulina_2h_ogtt?.toString() ?? '',
@@ -24,6 +23,7 @@ export default function EditarGlucosaInsulina({ abierto, idPaciente, data: exist
         resistencia_insulina_sugerida: existente.resistencia_insulina_sugerida,
         interpretacion: existente.interpretacion ?? '',
     });
+    const homaCalculado = calcularHoma(data.glucosa_ayunas, data.insulina_ayunas);
 
     function handleSubmit(e: React.FormEvent) {
         e.preventDefault();
@@ -62,18 +62,18 @@ export default function EditarGlucosaInsulina({ abierto, idPaciente, data: exist
                     <div>
                         <p className="text-[11.5px] font-semibold text-ink-muted dark:text-ink-muted-dark mb-3">Valores en ayunas</p>
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                            <InputLab label="Glucosa ayunas" unidad="mg/dL" value={data.glucosa_ayunas} onChange={(v) => setData('glucosa_ayunas', v)} />
-                            <InputLab label="Insulina ayunas" unidad="µU/mL" value={data.insulina_ayunas} onChange={(v) => setData('insulina_ayunas', v)} />
-                            <InputLab label="HOMA-IR" unidad="" value={data.homa_ir} onChange={(v) => setData('homa_ir', v)} />
-                            <InputLab label="HbA1c" unidad="%" value={data.hemoglobina_glicosilada} onChange={(v) => setData('hemoglobina_glicosilada', v)} />
+                            <InputLab label="Glucosa ayunas" unidad="mg/dL" min={20} max={700} value={data.glucosa_ayunas} onChange={(v) => setData('glucosa_ayunas', v)} />
+                            <InputLab label="Insulina ayunas" unidad="µU/mL" min={0.1} max={300} value={data.insulina_ayunas} onChange={(v) => setData('insulina_ayunas', v)} />
+                            <HomaCalculado valor={homaCalculado} />
+                            <InputLab label="HbA1c" unidad="%" min={3} max={20} value={data.hemoglobina_glicosilada} onChange={(v) => setData('hemoglobina_glicosilada', v)} />
                         </div>
                     </div>
 
                     <div>
                         <p className="text-[11.5px] font-semibold text-ink-muted dark:text-ink-muted-dark mb-3">Post carga (OGTT 2h)</p>
                         <div className="grid grid-cols-2 gap-3">
-                            <InputLab label="Glucosa 2h" unidad="mg/dL" value={data.glucosa_2h_ogtt} onChange={(v) => setData('glucosa_2h_ogtt', v)} />
-                            <InputLab label="Insulina 2h" unidad="µU/mL" value={data.insulina_2h_ogtt} onChange={(v) => setData('insulina_2h_ogtt', v)} />
+                            <InputLab label="Glucosa 2h" unidad="mg/dL" min={20} max={700} value={data.glucosa_2h_ogtt} onChange={(v) => setData('glucosa_2h_ogtt', v)} />
+                            <InputLab label="Insulina 2h" unidad="µU/mL" min={0.1} max={1000} value={data.insulina_2h_ogtt} onChange={(v) => setData('insulina_2h_ogtt', v)} />
                         </div>
                     </div>
 
@@ -104,17 +104,20 @@ export default function EditarGlucosaInsulina({ abierto, idPaciente, data: exist
     );
 }
 
-function InputLab({ label, unidad, value, onChange }: { label: string; unidad: string; value: string; onChange: (v: string) => void }) {
+function InputLab({ label, unidad, value, onChange, min, max }: { label: string; unidad: string; value: string; onChange: (v: string) => void; min: number; max: number }) {
     return (
         <div>
             <p className="text-[10.5px] font-semibold text-ink-muted dark:text-ink-muted-dark mb-1">{label}</p>
             <div className="relative">
-                <input type="number" step="0.01" value={value} onChange={(e) => onChange(e.target.value)} className="w-full rounded-xl border border-surface-border bg-[#FAF9F6] px-4 py-2.5 pr-14 text-[13px] text-ink outline-none focus:border-brand-green/50 focus:ring-0 dark:border-surface-border-dark dark:bg-[#20232B] dark:text-ink-dark [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none" />
+                <input type="number" step="0.01" min={min} max={max} value={value} onChange={(e) => onChange(e.target.value)} className="w-full rounded-xl border border-surface-border bg-[#FAF9F6] px-4 py-2.5 pr-14 text-[13px] text-ink outline-none focus:border-brand-green/50 focus:ring-0 dark:border-surface-border-dark dark:bg-[#20232B] dark:text-ink-dark [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none" />
                 {unidad && <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-medium text-ink-muted/50 dark:text-ink-muted-dark/50">{unidad}</span>}
             </div>
         </div>
     );
 }
+
+function HomaCalculado({ valor }: { valor: string | null }) { return <div><p className="text-[10.5px] font-semibold text-ink-muted dark:text-ink-muted-dark mb-1">HOMA-IR calculado</p><div className="rounded-xl border border-surface-border bg-black/[0.03] px-4 py-2.5 text-[13px] font-bold text-ink dark:border-surface-border-dark dark:bg-white/[0.05] dark:text-ink-dark">{valor ?? 'Completa glucosa e insulina'}</div><p className="mt-0.5 text-[8.5px] text-ink-muted/50 dark:text-ink-muted-dark/50">(glucosa × insulina) / 405 · ≥2.5 sugiere RI</p></div>; }
+function calcularHoma(glucosa: string, insulina: string): string | null { const g = Number(glucosa); const i = Number(insulina); return g > 0 && i > 0 ? ((g * i) / 405).toFixed(2) : null; }
 
 function CheckboxItem({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
     return (

@@ -15,35 +15,39 @@ use App\Http\Requests\Nutricion\UpdateHabitoAlimentarioRequest;
 use App\Http\Requests\Nutricion\UpdateObjetivoNutricionalRequest;
 use App\Http\Requests\Nutricion\UpdatePreferenciaAlimentariaRequest;
 use App\Http\Requests\Nutricion\UpdateRestriccionAlimentariaRequest;
+use App\Models\Alimento;
 use App\Models\ConsultaNutricional;
 use App\Models\EvaluacionNutricional;
 use App\Models\HabitoAlimentario;
 use App\Models\ObjetivoNutricional;
 use App\Models\Paciente;
 use App\Models\PreferenciaAlimentaria;
-use App\Models\RestriccionAlimentaria;
-use App\Models\Alimento;
 use App\Models\Receta;
+use App\Models\RestriccionAlimentaria;
+use App\Models\User;
+use App\Services\Nutricion\DisponibilidadHorariaPacienteService;
+use App\Services\Nutricion\ElegibilidadPlanificacionNutricionalService;
+use App\Services\Nutricion\EstadoActualizacionRecomendacionNutricionalService;
 use App\Services\Nutricion\PerfilNutricionalService;
 use App\Services\Nutricion\RequerimientoNutricionalService;
-use App\Services\Nutricion\ElegibilidadPlanificacionNutricionalService;
 use App\Services\SistemaExperto\OrquestadorNutricionalExpertoService;
-use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Throwable;
-use Illuminate\Support\Facades\Schema;
 
 class PerfilNutricionalController extends Controller
 {
     public function __construct(
         private readonly PerfilNutricionalService $service,
         private readonly RequerimientoNutricionalService $requerimientoService,
+        private readonly EstadoActualizacionRecomendacionNutricionalService $estadoRecomendacionService,
         private readonly ElegibilidadPlanificacionNutricionalService $elegibilidadService,
         private readonly OrquestadorNutricionalExpertoService $orquestadorNutricional,
+        private readonly DisponibilidadHorariaPacienteService $disponibilidadHorariaService,
     ) {}
 
     public function index(Paciente $paciente): Response
@@ -52,6 +56,20 @@ class PerfilNutricionalController extends Controller
         $elegibilidad = $this->elegibilidadService->evaluar($paciente);
         $ultima = fn (string $relacion, string $fecha, string $id) => $paciente->{$relacion}()
             ->where('estado', true)->latest($fecha)->latest($id)->first();
+        $requerimientoNutricional = $paciente->requerimientosNutricionales()
+            ->with('objetivoNutricional:id_objetivo_nutricional,objetivo_principal')
+            ->where('estado', true)
+            ->whereNull('deleted_at')
+            ->latest('fecha_calculo')
+            ->latest('created_at')
+            ->first();
+        $recomendacionExperta = $this->service->recomendacionExpertaPrincipal($paciente);
+        $estadoActualizacionRecomendacion = $this->estadoRecomendacionService->evaluar($paciente, $recomendacionExperta, $requerimientoNutricional);
+        $recomendacionExpertaAprobada = ! $estadoActualizacionRecomendacion['requiere_actualizacion']
+            && $recomendacionExperta !== null
+            && in_array($recomendacionExperta->estado_validacion_experta, ['aprobado', 'validado'], true)
+                ? $recomendacionExperta
+                : null;
 
         return Inertia::render('Nutricionista/Pacientes/PerfilNutricional/Index', [
             'paciente' => $paciente,
@@ -61,15 +79,12 @@ class PerfilNutricionalController extends Controller
             'preferencias' => $paciente->preferenciasAlimentarias()->where('estado', true)->latest('id_preferencia_alimentaria')->first(),
             'restricciones' => $paciente->restriccionesAlimentarias()->where('estado', true)->latest('id_restriccion_alimentaria')->first(),
             'objetivo' => $paciente->objetivosNutricionales()->where('estado', true)->latest('id_objetivo_nutricional')->first(),
-            'requerimientoNutricional' => $paciente->requerimientosNutricionales()
-                ->where('estado', true)
-                ->whereNull('deleted_at')
-                ->latest('fecha_calculo')
-                ->latest('created_at')
-                ->first(),
-            'recomendacionExperta' => $this->service
-                ->recomendacionExpertaPrincipal($paciente),
+            'requerimientoNutricional' => $requerimientoNutricional,
+            'estadoRecalculoRequerimiento' => $this->requerimientoService->estadoRecalculoPendiente($paciente, $requerimientoNutricional),
+            'recomendacionExperta' => $recomendacionExperta,
+            'estadoActualizacionRecomendacion' => $estadoActualizacionRecomendacion,
             'planAlimentarioPrincipal' => $this->service->planAlimentarioPrincipal($paciente),
+            'disponibilidadHoraria' => $this->disponibilidadHorariaService->obtenerResumen($paciente),
             'seguimientoPaciente' => $this->service->seguimientoPaciente($paciente),
             'retroalimentacionesPaciente' => $this->service->historialRetroalimentaciones($paciente),
             'contextoAjustePlan' => $this->service->contextoAjustePlan($paciente),
@@ -78,7 +93,7 @@ class PerfilNutricionalController extends Controller
             'sugerenciasAjusteNutricional' => $this->service->sugerenciasAjusteNutricional($paciente),
             'prediccionRiesgoAdherencia' => $this->service->prediccionRiesgoAdherencia($paciente),
             'historialPlanes' => $this->service->historialPlanes($paciente),
-            'recomendacionExpertaAprobada' => $this->service->recomendacionExpertaAprobada($paciente),
+            'recomendacionExpertaAprobada' => $recomendacionExpertaAprobada,
             'elegibilidadPlanificacion' => $elegibilidad,
             'derivacionNutricional' => Schema::hasTable('derivaciones_nutricionales')
                 ? $paciente->derivacionesNutricionales()
@@ -88,7 +103,7 @@ class PerfilNutricionalController extends Controller
                     ->first()
                 : null,
             'puedeGenerarPlanSemanal' => $elegibilidad['elegible']
-                && $this->service->recomendacionExpertaAprobada($paciente) !== null,
+                && $recomendacionExpertaAprobada !== null,
             'alimentosPlan' => Alimento::query()->where('estado', 'activo')->orderBy('nombre')->limit(200)->get([
                 'id_alimento', 'nombre', 'grupo_alimentario', 'unidad_base', 'cantidad_base', 'calorias', 'proteinas', 'carbohidratos', 'grasas', 'fibra',
             ]),
@@ -130,6 +145,7 @@ class PerfilNutricionalController extends Controller
     public function analiticaEvolucion(Paciente $paciente): Response
     {
         $paciente->loadMissing('user');
+
         return Inertia::render('Nutricionista/Pacientes/AnaliticaEvolucion/Index', [
             'paciente' => $paciente,
             'analitica' => $this->service->analiticaEvolucion($paciente),
@@ -139,61 +155,84 @@ class PerfilNutricionalController extends Controller
     public function storeConsulta(StoreConsultaNutricionalRequest $request, Paciente $paciente): RedirectResponse
     {
         $this->service->crearConsulta($paciente, Auth::id(), $request->validated());
+
         return back()->with('success', 'Consulta nutricional registrada.');
     }
+
     public function updateConsulta(UpdateConsultaNutricionalRequest $request, Paciente $paciente, ConsultaNutricional $consulta): RedirectResponse
     {
         $this->service->actualizarConsulta($paciente, $consulta, $request->validated());
+
         return back()->with('success', 'Consulta nutricional actualizada.');
     }
+
     public function storeEvaluacion(StoreEvaluacionNutricionalRequest $request, Paciente $paciente): RedirectResponse
     {
         $this->service->crearEvaluacion($paciente, Auth::id(), $request->validated());
+
         return back()->with('success', 'Evaluación nutricional registrada.');
     }
+
     public function updateEvaluacion(UpdateEvaluacionNutricionalRequest $request, Paciente $paciente, EvaluacionNutricional $evaluacion): RedirectResponse
     {
         $this->service->actualizarEvaluacion($paciente, $evaluacion, $request->validated());
+
         return back()->with('success', 'Evaluación nutricional actualizada.');
     }
+
     public function storeHabitos(StoreHabitoAlimentarioRequest $request, Paciente $paciente): RedirectResponse
     {
         $this->service->crearHabito($paciente, Auth::id(), $request->validated());
+
         return back()->with('success', 'Hábitos alimentarios registrados.');
     }
+
     public function updateHabitos(UpdateHabitoAlimentarioRequest $request, Paciente $paciente, HabitoAlimentario $habito): RedirectResponse
     {
         $this->service->actualizarHabito($paciente, $habito, $request->validated());
+
         return back()->with('success', 'Hábitos alimentarios actualizados.');
     }
+
     public function storePreferencias(StorePreferenciaAlimentariaRequest $request, Paciente $paciente): RedirectResponse
     {
         $this->service->crearPreferencia($paciente, Auth::id(), $request->validated());
+
         return back()->with('success', 'Preferencias alimentarias registradas.');
     }
+
     public function updatePreferencias(UpdatePreferenciaAlimentariaRequest $request, Paciente $paciente, PreferenciaAlimentaria $preferencia): RedirectResponse
     {
         $this->service->actualizarPreferencia($paciente, $preferencia, $request->validated());
+
         return back()->with('success', 'Preferencias alimentarias actualizadas.');
     }
+
     public function storeRestricciones(StoreRestriccionAlimentariaRequest $request, Paciente $paciente): RedirectResponse
     {
         $this->service->crearRestriccion($paciente, Auth::id(), $request->validated());
+
         return back()->with('success', 'Restricciones alimentarias registradas.');
     }
+
     public function updateRestricciones(UpdateRestriccionAlimentariaRequest $request, Paciente $paciente, RestriccionAlimentaria $restriccion): RedirectResponse
     {
         $this->service->actualizarRestriccion($paciente, $restriccion, $request->validated());
+
         return back()->with('success', 'Restricciones alimentarias actualizadas.');
     }
+
     public function storeObjetivo(StoreObjetivoNutricionalRequest $request, Paciente $paciente): RedirectResponse
     {
         $this->service->crearObjetivo($paciente, Auth::id(), $request->validated());
+
         return back()->with('success', 'Objetivo nutricional registrado.');
     }
+
     public function updateObjetivo(UpdateObjetivoNutricionalRequest $request, Paciente $paciente, ObjetivoNutricional $objetivo): RedirectResponse
     {
         $this->service->actualizarObjetivo($paciente, $objetivo, $request->validated());
+
         return back()->with('success', 'Objetivo nutricional actualizado.');
     }
 
@@ -246,6 +285,7 @@ class PerfilNutricionalController extends Controller
     public function historialEvaluaciones(Paciente $paciente): Response
     {
         $paciente->loadMissing('user');
+
         return Inertia::render('Nutricionista/Pacientes/PerfilNutricional/HistorialEvaluaciones', [
             'paciente' => $paciente,
             'registros' => $paciente->evaluacionesNutricionales()->latest('fecha_evaluacion')->get(),
@@ -259,6 +299,11 @@ class PerfilNutricionalController extends Controller
         return Inertia::render('Nutricionista/Pacientes/PerfilNutricional/HistorialRequerimientos', [
             'paciente' => $paciente,
             'registros' => $paciente->requerimientosNutricionales()
+                ->with([
+                    'nutricionista:id,name',
+                    'evaluacionNutricional:id_evaluacion_nutricional,fecha_evaluacion,peso,talla,nivel_actividad',
+                    'objetivoNutricional:id_objetivo_nutricional,objetivo_principal,enfoque_nutricional',
+                ])
                 ->whereNull('deleted_at')
                 ->latest('created_at')
                 ->latest('id_requerimiento_nutricional')
@@ -269,6 +314,7 @@ class PerfilNutricionalController extends Controller
     public function historialHabitos(Paciente $paciente): Response
     {
         $paciente->loadMissing('user');
+
         return Inertia::render('Nutricionista/Pacientes/PerfilNutricional/HistorialHabitos', [
             'paciente' => $paciente,
             'registros' => $paciente->habitosAlimentarios()->latest('created_at')->get(),
@@ -278,6 +324,7 @@ class PerfilNutricionalController extends Controller
     public function historialPreferencias(Paciente $paciente): Response
     {
         $paciente->loadMissing('user');
+
         return Inertia::render('Nutricionista/Pacientes/PerfilNutricional/HistorialPreferencias', [
             'paciente' => $paciente,
             'registros' => $paciente->preferenciasAlimentarias()->latest('created_at')->get(),
@@ -287,6 +334,7 @@ class PerfilNutricionalController extends Controller
     public function historialRestricciones(Paciente $paciente): Response
     {
         $paciente->loadMissing('user');
+
         return Inertia::render('Nutricionista/Pacientes/PerfilNutricional/HistorialRestricciones', [
             'paciente' => $paciente,
             'registros' => $paciente->restriccionesAlimentarias()->latest('created_at')->get(),
@@ -296,6 +344,7 @@ class PerfilNutricionalController extends Controller
     public function historialObjetivos(Paciente $paciente): Response
     {
         $paciente->loadMissing('user');
+
         return Inertia::render('Nutricionista/Pacientes/PerfilNutricional/HistorialObjetivos', [
             'paciente' => $paciente,
             'registros' => $paciente->objetivosNutricionales()->latest('created_at')->get(),

@@ -21,8 +21,8 @@ class ReglaNutricionalRequest extends FormRequest
         return [
             'codigo' => ['required', 'string', 'max:30', 'regex:/^[A-Z0-9-]+$/', Rule::unique('reglas_nutricionales', 'codigo')->ignore($regla?->getKey(), 'id_regla_nutricional')],
             'nombre' => ['required', 'string', 'max:150'],
-            'tipo_regla' => ['required', Rule::in(['ajuste_calorico', 'distribucion_macros', 'limite_calorico'])],
-            'condicion_campo' => ['required', Rule::in(['objetivo_principal', 'peso', 'talla', 'edad', 'nivel_actividad', 'calorias_objetivo'])],
+            'tipo_regla' => ['required', Rule::in(['ajuste_calorico', 'distribucion_macros', 'limite_calorico', 'orientacion_clinica'])],
+            'condicion_campo' => ['required', Rule::in(['objetivo_principal', 'peso', 'talla', 'edad', 'nivel_actividad', 'calorias_objetivo', 'imc', 'diagnostico_pmos_confirmado', 'resistencia_insulina_confirmada', 'grado_resistencia', 'riesgo_metabolico_pmos'])],
             'condicion_operador' => ['required', Rule::in(['default', '=', '!=', '>', '>=', '<', '<=', 'in', 'not_in'])],
             'condicion_valor' => ['nullable', 'string', 'max:500'],
             'prioridad' => ['required', 'integer', 'min:1', 'max:999'],

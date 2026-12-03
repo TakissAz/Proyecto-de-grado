@@ -36,11 +36,11 @@ class PacienteResource extends JsonResource
             'fecha_registro' => $this->fecha_registro?->format('Y-m-d'),
             'estado' => $this->estado,
             'observaciones' => $this->observaciones,
-            'created_at' => $this->created_at?->format('Y-m-d H:i:s'),
-            'updated_at' => $this->updated_at?->format('Y-m-d H:i:s'),
-            'origen_registro' => $this->getAttribute('origen_registro_auditoria'),
-            'creado_por_user' => data_get($this->getAttribute('auditoria_creacion'), 'usuario'),
-            'actualizado_por_user' => data_get($this->getAttribute('auditoria_actualizacion'), 'usuario'),
+            'created_at' => $this->created_at?->copy()->timezone('America/La_Paz')->format('d/m/Y H:i'),
+            'updated_at' => $this->updated_at?->copy()->timezone('America/La_Paz')->format('d/m/Y H:i'),
+            'origen_registro' => $this->getAttribute('origen_registro_auditoria') ?? $this->origen_registro,
+            'creado_por_user' => data_get($this->getAttribute('auditoria_creacion'), 'usuario') ?? $this->usuarioAuditoria($this->creadoPorUsuario),
+            'actualizado_por_user' => data_get($this->getAttribute('auditoria_actualizacion'), 'usuario') ?? $this->usuarioAuditoria($this->actualizadoPorUsuario),
             'auditoria_creacion' => $this->getAttribute('auditoria_creacion'),
             'auditoria_actualizacion' => $this->getAttribute('auditoria_actualizacion'),
             'derivacion_nutricional' => $this->when($this->relationLoaded('derivacionesNutricionales'), function () {
@@ -72,6 +72,18 @@ class PacienteResource extends JsonResource
                         : [],
                 ];
             }),
+        ];
+    }
+
+    private function usuarioAuditoria($usuario): ?array
+    {
+        if (! $usuario) return null;
+
+        return [
+            'id' => $usuario->getKey(),
+            'name' => $usuario->name,
+            'email' => $usuario->email,
+            'roles' => $usuario->relationLoaded('roles') ? $usuario->roles->pluck('nombre')->values()->all() : [],
         ];
     }
 }

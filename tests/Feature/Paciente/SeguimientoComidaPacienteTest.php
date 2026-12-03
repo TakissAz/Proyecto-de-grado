@@ -13,6 +13,7 @@ use App\Models\SeguimientoComida;
 use App\Models\User;
 use App\Models\UserRole;
 use App\Services\Paciente\SeguimientoComidaPacienteService;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -39,6 +40,52 @@ class SeguimientoComidaPacienteTest extends TestCase
     public function test_no_puede_registrar_en_plan_no_publicado(): void
     {
         foreach(['sugerido','rechazado','en_revision','finalizado'] as $estado){[$user,,$plan,$comida]=$this->escenario($estado);$this->actingAs($user)->postJson(route('paciente.comidas.seguimiento.guardar',$comida),$this->datos())->assertForbidden();}
+    }
+
+    public function test_no_puede_registrar_una_comida_antes_de_la_hora_habilitada(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-08-18 06:30:00', 'America/La_Paz'));
+        try {
+            [$user,,, $comida] = $this->escenario();
+            $this->actingAs($user)
+                ->postJson(route('paciente.comidas.seguimiento.guardar', $comida), $this->datos())
+                ->assertForbidden();
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_registro_despues_de_los_noventa_minutos_se_marca_como_tardio(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-08-18 09:31:00', 'America/La_Paz'));
+        try {
+            [$user,,, $comida] = $this->escenario();
+            $this->actingAs($user)
+                ->postJson(route('paciente.comidas.seguimiento.guardar', $comida), $this->datos())
+                ->assertOk()
+                ->assertJsonPath('data.registro_tardio', true);
+
+            $this->assertDatabaseHas('seguimientos_comidas', [
+                'id_comida_plan_alimentario' => $comida->getKey(),
+                'registro_tardio' => true,
+            ]);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_registro_dentro_de_los_noventa_minutos_no_se_marca_como_tardio(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-08-18 09:30:00', 'America/La_Paz'));
+        try {
+            [$user,,, $comida] = $this->escenario();
+            $this->actingAs($user)
+                ->postJson(route('paciente.comidas.seguimiento.guardar', $comida), $this->datos())
+                ->assertOk()
+                ->assertJsonPath('data.registro_tardio', false);
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 
     public function test_usuario_sin_rol_y_anonimo_no_acceden(): void

@@ -25,7 +25,7 @@ th{background:#f2f7f5;color:#365d54}
 .footer{position:fixed;bottom:-15px;left:0;right:0;text-align:center;color:#78908a;font-size:8px}
 .note{padding:9px;background:#fff8df;border:1px solid #e3cb75;border-radius:6px;margin-top:14px}
 .sub{color:#657a75;font-size:8px}
-.charts{width:100%;border-collapse:separate;border-spacing:6px}.charts td{width:33.33%;border:1px solid #d6e2df;background:#fbfcfc;padding:8px}.bar-row{margin:7px 0}.bar-head{font-size:8px}.bar-value{float:right;font-weight:bold}.track{height:7px;margin-top:3px;background:#e8eeec;border-radius:4px}.fill{height:7px;border-radius:4px;background:#d87535}.fill.red{background:#ca4b42}.fill.purple{background:#8d55b5}.fill.blue{background:#3e7ebd}.current{margin:4px 0;padding:6px;border-left:3px solid #1f8a70;background:#f6faf8}.yes{color:#a84338}.no{color:#2c7b59}.clear{clear:both}
+.charts{width:100%;border-collapse:separate;border-spacing:6px}.charts td{width:33.33%;border:1px solid #d6e2df;background:#fbfcfc;padding:8px}.bar-row{margin:8px 0}.bar-head{font-size:8px}.bar-value{float:right;font-weight:bold;color:#315f53}.track{height:8px;margin-top:3px;background:#e8eeec;border-radius:4px;overflow:hidden}.fill{height:8px;border-radius:4px;background:#d87535}.fill.red{background:#ca4b42}.fill.purple{background:#8d55b5}.fill.blue{background:#3e7ebd}.current{margin:4px 0;padding:6px;border-left:3px solid #1f8a70;background:#f6faf8}.state-row{margin:5px 0;padding:5px 6px;border:1px solid #dde7e3;border-left:4px solid #9aaba6;background:#f8faf9}.state-row.present{border-left-color:#c34f45;background:#fff5f3}.state-name{font-weight:bold}.state-value{float:right;font-size:7px;font-weight:bold;text-transform:uppercase;color:#71837e}.state-row.present .state-value{color:#b13e35}.frequency-help{font-size:6.8px;color:#738680;margin-top:2px}.yes{color:#a84338}.no{color:#2c7b59}.clear{clear:both}
 </style></head><body>
 
 <div class="header">
@@ -74,22 +74,27 @@ th{background:#f2f7f5;color:#365d54}
 @endforeach
 </tr></table>
 
-<h2>Presencia a través de los controles</h2>
+<h2>{{ $stats['total'] === 1 ? 'Estado del control incluido' : 'Frecuencia a través de los controles' }}</h2>
 <table class="charts"><tr>
 @foreach($frecuencias->groupBy('grupo') as $grupo=>$items)
 <td>
     <span class="label">{{ $grupo }}</span>
     @foreach($items as $dato)
-        <div class="bar-row">
-            <div class="bar-head">{{ $dato['nombre'] }}<span class="bar-value">{{ $stats['total'] === 1 ? ($dato['cantidad'] ? 'Sí' : 'No') : $dato['cantidad'].' de '.$stats['total'] }}</span></div>
-            <div class="clear"></div>
-            <div class="track"><div class="fill {{ $dato['color'] }}" style="width:{{ $dato['porcentaje'] }}%"></div></div>
-        </div>
+        @if($stats['total'] === 1)
+            <div class="state-row {{ $dato['cantidad'] ? 'present' : '' }}"><span class="state-value">{{ $dato['cantidad'] ? 'Presente' : 'Ausente' }}</span><span class="state-name">{{ $dato['nombre'] }}</span><div class="clear"></div></div>
+        @else
+            <div class="bar-row">
+                <div class="bar-head">{{ $dato['nombre'] }}<span class="bar-value">{{ $dato['cantidad'] }} de {{ $stats['total'] }} · {{ $dato['porcentaje'] }}%</span></div>
+                <div class="clear"></div>
+                <div class="track"><div class="fill {{ $dato['color'] }}" style="width:{{ $dato['porcentaje'] }}%"></div></div>
+                <div class="frequency-help">Frecuencia en registros incluidos</div>
+            </div>
+        @endif
     @endforeach
 </td>
 @endforeach
 </tr></table>
-<div class="sub">Las barras representan presencia entre controles, no intensidad ni gravedad clínica.</div>
+<div class="sub">{{ $stats['total'] === 1 ? 'Los datos binarios se muestran como presente o ausente; no se representan como una barra porcentual.' : 'Las barras muestran la frecuencia de registro y no representan intensidad ni gravedad clínica.' }}</div>
 @endif
 
 <h2>Registros cronológicos ({{ $registros->count() }})</h2>
@@ -164,9 +169,5 @@ th{background:#f2f7f5;color:#365d54}
 </table>
 @endif
 
-<div class="note">
-    <b>Nota clínica:</b> Este reporte refleja los antecedentes endocrino-metabólicos registrados según los filtros aplicados. La interpretación clínica es responsabilidad del profesional tratante.
-</div>
-
-<div class="footer">Reporte confidencial · Antecedentes de {{ $nombrePaciente }}</div>
+<div class="footer">Reporte confidencial · Antecedentes de {{ $nombrePaciente }} · Interpretación a cargo del profesional tratante</div>
 </body></html>

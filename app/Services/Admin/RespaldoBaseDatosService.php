@@ -2,6 +2,8 @@
 
 namespace App\Services\Admin;
 
+use App\Models\RespaldoBaseDatos;
+use App\Models\User;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
@@ -10,7 +12,7 @@ use Throwable;
 
 class RespaldoBaseDatosService
 {
-    public function generar(): array
+    public function generar(string $tipo = 'manual', ?User $usuario = null): RespaldoBaseDatos
     {
         $conexion = config('database.default');
         $configuracion = config("database.connections.{$conexion}");
@@ -52,15 +54,55 @@ class RespaldoBaseDatosService
             if (isset($archivo) && is_resource($archivo)) fclose($archivo);
             File::delete($ruta);
             Log::error('No se pudo generar el respaldo PostgreSQL.', ['error' => $e->getMessage()]);
+            RespaldoBaseDatos::query()->create([
+                'tipo' => $tipo,
+                'estado' => 'error',
+                'detalle_error' => $e->getMessage(),
+                'generado_por' => $usuario?->getKey(),
+                'ejecutado_en' => now(),
+            ]);
             throw new RuntimeException('No se pudo generar el respaldo de la base de datos. Revisa la configuración de PostgreSQL.', previous: $e);
         }
 
         if (! File::exists($ruta) || File::size($ruta) === 0) {
             File::delete($ruta);
+            RespaldoBaseDatos::query()->create([
+                'tipo' => $tipo,
+                'estado' => 'error',
+                'detalle_error' => 'PostgreSQL no generó un archivo de respaldo válido.',
+                'generado_por' => $usuario?->getKey(),
+                'ejecutado_en' => now(),
+            ]);
             throw new RuntimeException('PostgreSQL no generó un archivo de respaldo válido.');
         }
 
-        return ['ruta' => $ruta, 'nombre' => $nombre];
+        $respaldo = RespaldoBaseDatos::query()->create([
+            'archivo' => $nombre,
+            'ruta' => $ruta,
+            'tipo' => $tipo,
+            'estado' => 'exitoso',
+            'tamano_bytes' => File::size($ruta),
+            'generado_por' => $usuario?->getKey(),
+            'ejecutado_en' => now(),
+        ]);
+
+        $this->limpiarRespaldosAutomaticosAntiguos();
+
+        return $respaldo;
+    }
+
+    private function limpiarRespaldosAutomaticosAntiguos(): void
+    {
+        RespaldoBaseDatos::query()
+            ->where('tipo', 'automatico')
+            ->where('estado', 'exitoso')
+            ->latest('ejecutado_en')
+            ->skip(15)
+            ->get()
+            ->each(function (RespaldoBaseDatos $respaldo): void {
+                if ($respaldo->ruta) File::delete($respaldo->ruta);
+                $respaldo->delete();
+            });
     }
 
     private function resolverPgDump(): string

@@ -69,7 +69,6 @@ export default function Edit({ alimento, flash }: Props) {
       <Head title="Editar alimento" />
 
       <div className="space-y-5">
-        {flash?.success && <Alerta tipo="success">{flash.success}</Alerta>}
         {flash?.error && <Alerta tipo="error">{flash.error}</Alerta>}
 
         {/* Disponibilidad info card */}

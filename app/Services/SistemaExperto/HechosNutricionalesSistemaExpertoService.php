@@ -8,6 +8,10 @@ use Illuminate\Database\Eloquent\Model;
 
 class HechosNutricionalesSistemaExpertoService
 {
+    public function __construct(
+        private readonly \App\Services\Nutricion\DisponibilidadHorariaPacienteService $disponibilidadHoraria,
+    ) {}
+
     public function construirHechosNutricionales(Paciente $paciente): array
     {
         $pmos = $this->diagnosticoPreferido($paciente, 'diagnosticosPmos', 'id_diagnostico_pmos');
@@ -18,6 +22,7 @@ class HechosNutricionalesSistemaExpertoService
         $restricciones = $this->ultimoActivo($paciente, 'restriccionesAlimentarias', 'id_restriccion_alimentaria');
         $objetivo = $this->ultimoActivo($paciente, 'objetivosNutricionales', 'id_objetivo_nutricional');
         $requerimiento = $this->ultimoActivo($paciente, 'requerimientosNutricionales', 'id_requerimiento_nutricional');
+        $disponibilidad = $this->disponibilidadHoraria->obtenerResumen($paciente);
 
         return [
             'paciente' => [
@@ -76,6 +81,10 @@ class HechosNutricionalesSistemaExpertoService
                 'porcentaje_carbohidratos' => $this->numeroONull($requerimiento?->porcentaje_carbohidratos),
                 'porcentaje_grasas' => $this->numeroONull($requerimiento?->porcentaje_grasas),
                 'reglas_aplicadas' => $requerimiento?->reglas_aplicadas ?? [],
+            ],
+            'disponibilidad_horaria' => [
+                'completa' => $disponibilidad['completo'],
+                'horarios' => $disponibilidad['horarios'],
             ],
         ];
     }

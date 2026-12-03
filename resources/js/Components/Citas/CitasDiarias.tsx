@@ -5,6 +5,7 @@ import { Boton } from '@/Components/ui/boton';
 import clsx from 'clsx';
 import type { CitaData } from './tipos';
 import { ESTADOS_BADGE } from './tipos';
+import { visitaSuave } from '@/Config/inertia';
 
 interface Props {
     citas: CitaData[];
@@ -19,6 +20,7 @@ export default function CitasDiarias({ citas, fecha, prefijo }: Props) {
     const handleCancelar = () => {
         if (!cancelarId || !motivoCancelacion.trim()) return;
         router.post(`/${prefijo}/citas/${cancelarId}/cancelar`, { motivo_cancelacion: motivoCancelacion }, {
+            ...visitaSuave,
             onSuccess: () => { setCancelarId(null); setMotivoCancelacion(''); },
         });
     };

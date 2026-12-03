@@ -52,7 +52,6 @@ export default function Edit({ paciente, flash }: Props) {
             <Head title={`Editar: ${paciente.ci}`} />
 
             <div className="mx-auto max-w-4xl space-y-5">
-                {flash?.success ? <Alerta tipo="success">{flash.success}</Alerta> : null}
                 {flash?.error ? <Alerta tipo="error">{flash.error}</Alerta> : null}
 
                 <div className="card-elevated overflow-hidden">

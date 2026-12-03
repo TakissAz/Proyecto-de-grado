@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Head } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Alerta from '@/Components/ui/alerta';
 import { BotonLink } from '@/Components/ui/boton';
@@ -7,6 +7,7 @@ import PacientesToolbar from '@/Components/Pacientes/PacientesToolbar';
 import PacientesTabla, { type PacienteRow } from '@/Components/Pacientes/PacientesTabla';
 import PacientesPaginacion from '@/Components/Pacientes/PacientesPaginacion';
 import type { PageProps } from '@/types';
+import { visitaSuave } from '@/Config/inertia';
 
 interface PaginatedPacientes {
   data: PacienteRow[];
@@ -39,13 +40,13 @@ export default function Index({ pacientes, filtros, flash }: Props) {
     if (buscarRef.current.trim()) params.set('buscar', buscarRef.current.trim());
     if (estadoSeleccionado) params.set('estado', estadoSeleccionado);
     params.set('page', String(pagina));
-    window.location.href = `/endocrinologo/pacientes?${params.toString()}`;
+    router.get('/endocrinologo/pacientes', Object.fromEntries(params.entries()), visitaSuave);
   }
 
   function limpiarFiltros() {
     setBuscar('');
     setEstado('');
-    window.location.href = '/endocrinologo/pacientes';
+    router.get('/endocrinologo/pacientes', {}, visitaSuave);
   }
 
   function filtrarPorEstado(nuevoEstado: '' | 'activo' | 'inactivo') {
@@ -54,22 +55,7 @@ export default function Index({ pacientes, filtros, flash }: Props) {
   }
 
   function cambiarEstado(idPaciente: number, accion: 'activar' | 'inactivar') {
-    const form = document.createElement('form');
-    form.method = 'POST';
-    form.action = `/endocrinologo/pacientes/${idPaciente}/${accion}`;
-    form.style.display = 'none';
-
-    const csrf = document.createElement('input');
-    csrf.name = '_token';
-    csrf.value = (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement)?.content ?? '';
-
-    const method = document.createElement('input');
-    method.name = '_method';
-    method.value = 'PATCH';
-
-    form.append(csrf, method);
-    document.body.appendChild(form);
-    form.submit();
+    router.patch(`/endocrinologo/pacientes/${idPaciente}/${accion}`, {}, visitaSuave);
   }
 
   return (
@@ -77,7 +63,6 @@ export default function Index({ pacientes, filtros, flash }: Props) {
       <Head title="Pacientes - Endocrinologo" />
 
       <div className="space-y-5">
-        {flash?.success && <Alerta tipo="success">{flash.success}</Alerta>}
         {flash?.error && <Alerta tipo="error">{flash.error}</Alerta>}
         {flash?.nueva_consulta_paciente_id && (
           <Alerta tipo="success">

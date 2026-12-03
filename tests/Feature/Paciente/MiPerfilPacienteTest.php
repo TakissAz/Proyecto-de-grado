@@ -42,7 +42,7 @@ class MiPerfilPacienteTest extends TestCase
         Storage::fake('public');
         [$user] = $this->pacienteConUsuario();
         $this->actingAs($user)->put(route('paciente.mi-perfil.actualizar'), [
-            'name' => $user->name, 'avatar' => $this->imagen('perfil.png'),
+            'avatar' => $this->imagen('perfil.png'),
         ])->assertSessionHasNoErrors();
         Storage::disk('public')->assertExists($user->fresh()->avatar);
     }
@@ -50,8 +50,8 @@ class MiPerfilPacienteTest extends TestCase
     public function test_rechaza_archivo_no_imagen_y_archivo_mayor_a_dos_mb(): void
     {
         [$user] = $this->pacienteConUsuario();
-        $this->actingAs($user)->put(route('paciente.mi-perfil.actualizar'), ['name'=>$user->name, 'avatar'=>UploadedFile::fake()->create('malware.pdf', 10, 'application/pdf')])->assertSessionHasErrors('avatar');
-        $this->actingAs($user)->put(route('paciente.mi-perfil.actualizar'), ['name'=>$user->name, 'avatar'=>$this->imagen('grande.png', 2049)])->assertSessionHasErrors('avatar');
+        $this->actingAs($user)->put(route('paciente.mi-perfil.actualizar'), ['avatar'=>UploadedFile::fake()->create('malware.pdf', 10, 'application/pdf')])->assertSessionHasErrors('avatar');
+        $this->actingAs($user)->put(route('paciente.mi-perfil.actualizar'), ['avatar'=>$this->imagen('grande.png', 2049)])->assertSessionHasErrors('avatar');
     }
 
     public function test_avatar_externo_no_se_elimina_al_reemplazarlo(): void
@@ -59,7 +59,7 @@ class MiPerfilPacienteTest extends TestCase
         Storage::fake('public');
         [$user] = $this->pacienteConUsuario();
         $user->update(['avatar' => 'https://lh3.googleusercontent.com/avatar.jpg']);
-        $this->actingAs($user)->put(route('paciente.mi-perfil.actualizar'), ['name'=>$user->name, 'avatar'=>$this->imagen('local.png')])->assertSessionHasNoErrors();
+        $this->actingAs($user)->put(route('paciente.mi-perfil.actualizar'), ['avatar'=>$this->imagen('local.png')])->assertSessionHasNoErrors();
         $this->assertStringStartsWith('avatars/', $user->fresh()->avatar);
     }
 

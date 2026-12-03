@@ -1,4 +1,5 @@
 import { Campo, CampoSelect } from '@/Components/ui/campo';
+import { soloDigitos, soloLetras } from '@/Config/validacion';
 
 export interface PacienteFormValues {
   nombres: string;
@@ -55,7 +56,7 @@ export default function PacienteFormulario({ data, setData, errors, mode }: Paci
             autoComplete="given-name"
             placeholder="Ej. María Fernanda"
             value={data.nombres}
-            onChange={(e) => setData('nombres', e.target.value)}
+            onChange={(e) => setData('nombres', soloLetras(e.target.value))}
             error={errors.nombres}
           />
           <Campo
@@ -65,7 +66,7 @@ export default function PacienteFormulario({ data, setData, errors, mode }: Paci
             maxLength={100}
             autoComplete="family-name"
             value={data.apellido_paterno}
-            onChange={(e) => setData('apellido_paterno', e.target.value)}
+            onChange={(e) => setData('apellido_paterno', soloLetras(e.target.value))}
             error={errors.apellido_paterno}
           />
           <Campo
@@ -73,18 +74,20 @@ export default function PacienteFormulario({ data, setData, errors, mode }: Paci
             minLength={2}
             maxLength={100}
             value={data.apellido_materno}
-            onChange={(e) => setData('apellido_materno', e.target.value)}
+            onChange={(e) => setData('apellido_materno', soloLetras(e.target.value))}
             error={errors.apellido_materno}
           />
           <Campo
             label="CI"
             required
             minLength={4}
-            maxLength={20}
+            maxLength={15}
+            inputMode="numeric"
+            pattern="[0-9]*"
             autoComplete="off"
-            placeholder="Ej. 12345678-LP"
+            placeholder="Ej. 12345678"
             value={data.ci}
-            onChange={(e) => setData('ci', e.target.value)}
+            onChange={(e) => setData('ci', soloDigitos(e.target.value))}
             error={errors.ci}
           />
           <Campo
@@ -125,12 +128,13 @@ export default function PacienteFormulario({ data, setData, errors, mode }: Paci
             label="Teléfono"
             type="tel"
             minLength={7}
-            maxLength={30}
+            maxLength={15}
             autoComplete="tel"
-            inputMode="tel"
+            inputMode="numeric"
+            pattern="[0-9]*"
             placeholder="Ej. 76543210"
             value={data.telefono}
-            onChange={(e) => setData('telefono', e.target.value)}
+            onChange={(e) => setData('telefono', soloDigitos(e.target.value))}
             error={errors.telefono}
           />
           <Campo
@@ -146,16 +150,22 @@ export default function PacienteFormulario({ data, setData, errors, mode }: Paci
             label="Ocupación"
             maxLength={120}
             value={data.ocupacion}
-            onChange={(e) => setData('ocupacion', e.target.value)}
+            onChange={(e) => setData('ocupacion', soloLetras(e.target.value))}
             error={errors.ocupacion}
           />
-          <Campo
+          <CampoSelect
             label="Estado civil"
-            maxLength={50}
             value={data.estado_civil}
             onChange={(e) => setData('estado_civil', e.target.value)}
             error={errors.estado_civil}
-          />
+          >
+            <option value="">Selecciona una opción</option>
+            <option value="soltera">Soltera</option>
+            <option value="casada">Casada</option>
+            <option value="union_libre">Unión libre</option>
+            <option value="divorciada">Divorciada</option>
+            <option value="viuda">Viuda</option>
+          </CampoSelect>
           <Campo
             label="Fecha de registro"
             type="date"

@@ -38,7 +38,6 @@ export default function Create({ roles, flash }: Props) {
             <Head title="Crear usuario" />
 
             <div className="mx-auto max-w-3xl space-y-5">
-                {flash?.success ? <Alerta tipo="success">{flash.success}</Alerta> : null}
                 {flash?.error ? <Alerta tipo="error">{flash.error}</Alerta> : null}
 
                 <div className="card-elevated overflow-hidden">

@@ -9,6 +9,8 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 use App\Models\Paciente;
+use App\Models\User;
+use Spatie\Activitylog\Models\Activity;
 
 class AuditoriaPacienteController extends Controller
 {
@@ -41,6 +43,8 @@ class AuditoriaPacienteController extends Controller
                 PacienteService::ORIGEN_NUTRICIONISTA,
                 PacienteService::ORIGEN_ENDOCRINOLOGO,
                 PacienteService::ORIGEN_ADMINISTRADOR,
+                'paciente',
+                'sistema',
             ],
         ]);
     }
@@ -52,19 +56,36 @@ class AuditoriaPacienteController extends Controller
             : null;
 
         return Inertia::render('Admin/Auditoria/Actividad', [
-            'actividades' => $this->pacienteService->actividadPacientes($request->only(['buscar', 'paciente'])),
+            'actividades' => $this->pacienteService->actividadPacientes($request->only(['buscar', 'paciente', 'responsable'])),
             'filtros' => [
                 'buscar' => $request->input('buscar', ''),
                 'paciente' => $request->input('paciente', ''),
+                'responsable' => $request->input('responsable', ''),
             ],
+            'responsables' => User::query()
+                ->with('roles:id_rol,nombre')
+                ->whereIn('id', Activity::query()
+                    ->where('log_name', 'pacientes')
+                    ->where('causer_type', User::class)
+                    ->whereNotNull('causer_id')
+                    ->distinct()
+                    ->pluck('causer_id'))
+                ->orderBy('name')
+                ->get(['id', 'name', 'email'])
+                ->map(fn (User $usuario) => [
+                    'id' => $usuario->getKey(),
+                    'name' => $usuario->name,
+                    'email' => $usuario->email,
+                    'roles' => $usuario->roles->pluck('nombre')->values(),
+                ]),
             'pacienteSeleccionada' => $paciente ? [
                 'id_paciente' => $paciente->getKey(),
                 'nombre_completo' => trim(collect([$paciente->nombres, $paciente->apellido_paterno, $paciente->apellido_materno])->filter()->join(' ')),
                 'ci' => $paciente->ci,
                 'email' => $paciente->user?->email,
                 'estado' => $paciente->estado,
-                'created_at' => $paciente->created_at?->format('Y-m-d H:i:s'),
-                'updated_at' => $paciente->updated_at?->format('Y-m-d H:i:s'),
+                'created_at' => $paciente->created_at?->copy()->timezone('America/La_Paz')->toIso8601String(),
+                'updated_at' => $paciente->updated_at?->copy()->timezone('America/La_Paz')->toIso8601String(),
             ] : null,
         ]);
     }

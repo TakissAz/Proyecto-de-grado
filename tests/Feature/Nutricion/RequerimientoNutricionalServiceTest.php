@@ -201,6 +201,26 @@ class RequerimientoNutricionalServiceTest extends TestCase
         $this->assertSame($segundo->id_requerimiento_nutricional, $ultimo?->id_requerimiento_nutricional);
     }
 
+    public function test_detecta_los_cambios_reales_que_exigen_recalcular(): void
+    {
+        $evaluacion = $this->crearEvaluacion(70, 1.70, 'moderado');
+        $this->crearObjetivo('mantenimiento');
+        $requerimiento = $this->service->calcularYCrear($this->paciente, $this->nutricionista->id);
+
+        $evaluacion->update([
+            'peso' => 74,
+            'nivel_actividad' => 'activo',
+        ]);
+        $this->crearObjetivo('perdida_peso');
+
+        $estado = $this->service->estadoRecalculoPendiente($this->paciente, $requerimiento);
+
+        $this->assertTrue($estado['requiere_recalculo']);
+        $this->assertContains('El peso cambió de 70.00 a 74.00 kg.', $estado['motivos']);
+        $this->assertContains('El nivel de actividad cambió a activo.', $estado['motivos']);
+        $this->assertContains('El objetivo principal cambió a perdida peso.', $estado['motivos']);
+    }
+
     private function crearEvaluacion(?float $peso, ?float $talla, ?string $nivelActividad): EvaluacionNutricional
     {
         return EvaluacionNutricional::create([

@@ -17,7 +17,7 @@ class ReportesPacientesNutricionistaTest extends TestCase
     {
         $usuario = $this->usuario('nutricionista');
         $this->actingAs($usuario)->get(route('nutricionista.reportes.index'))->assertOk()
-            ->assertInertia(fn (Assert $pagina) => $pagina->component('Nutricionista/Reportes/Index')->has('catalogo', 5)->has('reporte')->has('filtros'));
+            ->assertInertia(fn (Assert $pagina) => $pagina->component('Nutricionista/Reportes/Index')->has('catalogo', 5)->has('reporte.graficos')->has('reporte.interpretacion')->has('filtros'));
 
         $respuesta = $this->actingAs($usuario)->get(route('nutricionista.reportes.adherencia.pdf', ['nivel'=>'cero','estado'=>'sin_registros']));
         $respuesta->assertOk()->assertHeader('content-type', 'application/pdf');

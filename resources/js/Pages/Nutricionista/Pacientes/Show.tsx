@@ -1,5 +1,5 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { Activity, ArrowLeft, ArrowRight, Briefcase, Calendar, CheckCircle2, ClipboardList, Heart, Leaf, MapPin, Phone, Salad, ShieldAlert, SquarePen, Stethoscope, User, Utensils, X } from 'lucide-react';
 import clsx from 'clsx';
 import Alerta from '@/Components/ui/alerta';
@@ -8,6 +8,7 @@ import EstadoPill from '@/Components/ui/estado-pill';
 import { Badge } from '@/Components/ui/badge';
 import { Boton, BotonLink } from '@/Components/ui/boton';
 import type { PageProps } from '@/types';
+import { visitaSuave } from '@/Config/inertia';
 
 interface PacienteRow { id_paciente: number; ci: string; nombre_completo?: string | null; fecha_nacimiento: string; edad?: number | null; sexo: string; telefono?: string | null; direccion?: string | null; ocupacion?: string | null; estado_civil?: string | null; fecha_registro?: string | null; observaciones?: string | null; estado: 'activo' | 'inactivo'; user?: { name?: string | null; email?: string | null; avatar_url?: string | null } | null; }
 interface ContextoEndocrinologico {
@@ -15,6 +16,7 @@ interface ContextoEndocrinologico {
     consulta?: { fecha?: string | null; motivo?: string | null } | null;
     diagnosticos: { titulo: string; estado: string; detalle?: string | null; riesgo?: string | null }[];
     indicadores: { etiqueta: string; valor: string }[];
+    indicadores_actualizados_en?: string | null;
     orientacion?: string | null;
 }
 interface Props extends PageProps { paciente: PacienteRow; contextoEndocrinologico: ContextoEndocrinologico; }
@@ -24,17 +26,13 @@ export default function Show({ paciente, contextoEndocrinologico, flash }: Props
     const nombre = paciente.nombre_completo ?? paciente.user?.name ?? 'Paciente';
 
     const enviarEstado = (accion: 'activar' | 'inactivar') => {
-        const form = document.createElement('form'); form.method = 'POST'; form.action = `/nutricionista/pacientes/${id}/${accion}`; form.style.display = 'none';
-        const csrf = document.createElement('input'); csrf.name = '_token'; csrf.value = (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement)?.content ?? '';
-        const method = document.createElement('input'); method.name = '_method'; method.value = 'PATCH';
-        form.append(csrf, method); document.body.appendChild(form); form.submit();
+        router.patch(`/nutricionista/pacientes/${id}/${accion}`, {}, visitaSuave);
     };
 
     return (
         <AuthenticatedLayout header={<h2>Perfil de paciente</h2>}>
             <Head title={`Paciente: ${paciente.ci}`} />
             <div className="space-y-5">
-                {flash?.success && <Alerta tipo="success">{flash.success}</Alerta>}
                 {flash?.error && <Alerta tipo="error">{flash.error}</Alerta>}
 
                 {/* Cabecera */}
@@ -155,7 +153,7 @@ function ContextoEndocrino({ contexto }: { contexto: ContextoEndocrinologico }) 
                         const confirmado = diagnostico.estado.toLowerCase().includes('confirmad') && !diagnostico.estado.toLowerCase().includes('no ');
                         return <div key={diagnostico.titulo} className="relative overflow-hidden rounded-2xl border border-surface-border bg-gradient-to-br from-brand-green/[0.08] to-transparent p-4 dark:border-surface-border-dark dark:from-brand-green/[0.10] lg:col-span-4"><div className="absolute right-0 top-0 h-16 w-16 rounded-bl-full bg-brand-green/[0.07]" /><div className="relative flex items-start justify-between gap-2"><p className="text-[10px] font-bold uppercase tracking-wide text-ink-muted dark:text-ink-muted-dark">{diagnostico.titulo}</p><span className={clsx('rounded-full px-2 py-0.5 text-[9px] font-bold', confirmado ? 'bg-brand-green/15 text-brand-green-dark dark:text-brand-green' : 'bg-ink-muted/10 text-ink-muted dark:text-ink-muted-dark')}>{diagnostico.estado}</span></div><p className="relative mt-3 text-[12px] font-semibold capitalize text-ink dark:text-ink-dark">{diagnostico.detalle || 'Sin clasificación adicional'}</p>{diagnostico.riesgo && <div className="relative mt-3 flex items-center gap-1.5 text-[10px] font-bold capitalize text-brand-orange"><ShieldAlert size={12} /> Riesgo {diagnostico.riesgo.replaceAll('_', ' ')}</div>}</div>;
                     })}
-                    {contexto.indicadores.length > 0 && <div className="rounded-2xl border border-surface-border bg-black/[0.015] p-4 dark:border-surface-border-dark dark:bg-white/[0.025] lg:col-span-4"><div className="flex items-center justify-between"><p className="text-[10px] font-bold uppercase tracking-wide text-ink-muted dark:text-ink-muted-dark">Indicadores relevantes</p><Activity size={14} className="text-brand-green" /></div><div className="mt-4 grid grid-cols-3 divide-x divide-surface-border dark:divide-surface-border-dark">{contexto.indicadores.map((indicador) => <div key={indicador.etiqueta} className="px-2 first:pl-0 last:pr-0"><p className="text-[9px] font-medium text-ink-muted dark:text-ink-muted-dark">{indicador.etiqueta}</p><p className="mt-1 text-[15px] font-bold text-ink dark:text-ink-dark">{indicador.valor}</p></div>)}</div><p className="mt-3 text-[9px] text-ink-muted dark:text-ink-muted-dark">Últimos valores registrados por endocrinología.</p></div>}
+                    {contexto.indicadores.length > 0 && <div className="rounded-2xl border border-surface-border bg-black/[0.015] p-4 dark:border-surface-border-dark dark:bg-white/[0.025] lg:col-span-4"><div className="flex items-center justify-between"><p className="text-[10px] font-bold uppercase tracking-wide text-ink-muted dark:text-ink-muted-dark">Indicadores actuales</p><Activity size={14} className="text-brand-green" /></div><div className="mt-4 grid grid-cols-2 gap-y-3 sm:grid-cols-3">{contexto.indicadores.map((indicador) => <div key={indicador.etiqueta} className="border-l border-surface-border px-2 first:border-l-0 first:pl-0 dark:border-surface-border-dark"><p className="text-[9px] font-medium text-ink-muted dark:text-ink-muted-dark">{indicador.etiqueta}</p><p className="mt-1 text-[15px] font-bold text-ink dark:text-ink-dark">{indicador.valor}</p></div>)}</div><p className="mt-3 text-[9px] text-ink-muted dark:text-ink-muted-dark">Datos actuales de evaluación física y laboratorios de endocrinología{contexto.indicadores_actualizados_en ? ` · Actualizados ${fechaBolivia(contexto.indicadores_actualizados_en)}` : ''}.</p></div>}
                 </div>
                 {(contexto.consulta?.motivo || contexto.orientacion) && <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                     {contexto.consulta?.motivo && <div className="rounded-xl border-l-4 border-brand-green bg-brand-green/[0.045] px-4 py-3 text-[10.5px] text-ink-muted dark:text-ink-muted-dark"><p className="mb-1 text-[9px] font-bold uppercase tracking-wide text-brand-green-dark dark:text-brand-green">Motivo de consulta endocrinológica</p><p className="text-ink dark:text-ink-dark">{contexto.consulta.motivo}</p></div>}
@@ -165,6 +163,8 @@ function ContextoEndocrino({ contexto }: { contexto: ContextoEndocrinologico }) 
         </section>
     );
 }
+
+function fechaBolivia(fecha: string) { return new Intl.DateTimeFormat('es-BO', { timeZone: 'America/La_Paz', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(fecha)); }
 
 function DatoIcono({ icon, label, valor }: { icon: React.ReactNode; label: string; valor?: string | null }) {
     return (

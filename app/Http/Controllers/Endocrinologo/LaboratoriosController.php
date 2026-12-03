@@ -9,6 +9,7 @@ use App\Models\ResultadoGlucosaInsulina;
 use App\Models\ResultadoPerfilAndrogenico;
 use App\Models\ResultadoPerfilGonadotropo;
 use App\Models\ResultadoPerfilLipidico;
+use App\Support\Endocrinologia\ContextoConsultaEndocrinologica;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -17,12 +18,24 @@ use Inertia\Response;
 
 class LaboratoriosController extends Controller
 {
+    public function __construct(private readonly ContextoConsultaEndocrinologica $contextoConsulta)
+    {
+    }
+
+    private function resolverConsultaId(Paciente $paciente, array $validated): int
+    {
+        return $this->contextoConsulta->resolver(
+            $paciente,
+            isset($validated['id_consulta_endocrinologica']) ? (int) $validated['id_consulta_endocrinologica'] : null,
+        )->id_consulta_endocrinologica;
+    }
+
     // ─── Perfil Androgénico ─────────────────────────────────────────────
 
     private function reglasPerfilAndrogenico(): array
     {
         return [
-            'id_consulta_endocrinologica' => ['required', 'integer', 'exists:consultas_endocrinologicas,id_consulta_endocrinologica'],
+            'id_consulta_endocrinologica' => ['nullable', 'integer'],
             'fecha_resultado'             => ['required', 'date'],
             'testosterona_total'          => ['nullable', 'numeric', 'min:0'],
             'testosterona_libre'          => ['nullable', 'numeric', 'min:0'],
@@ -38,9 +51,10 @@ class LaboratoriosController extends Controller
     public function storePerfilAndrogenico(Request $request, Paciente $paciente): RedirectResponse
     {
         $validated = $request->validate($this->reglasPerfilAndrogenico());
+        $idConsulta = $this->resolverConsultaId($paciente, $validated);
 
         ResultadoPerfilAndrogenico::create([
-            'id_consulta_endocrinologica' => $validated['id_consulta_endocrinologica'],
+            'id_consulta_endocrinologica' => $idConsulta,
             'id_paciente'                 => $paciente->id_paciente,
             'id_endocrinologo'            => Auth::id(),
             'fecha_resultado'             => $validated['fecha_resultado'],
@@ -82,7 +96,7 @@ class LaboratoriosController extends Controller
     private function reglasPerfilGonadotropo(): array
     {
         return [
-            'id_consulta_endocrinologica' => ['required', 'integer', 'exists:consultas_endocrinologicas,id_consulta_endocrinologica'],
+            'id_consulta_endocrinologica' => ['nullable', 'integer'],
             'fecha_resultado'             => ['required', 'date'],
             'lh'                          => ['nullable', 'numeric', 'min:0'],
             'fsh'                         => ['nullable', 'numeric', 'min:0'],
@@ -109,12 +123,13 @@ class LaboratoriosController extends Controller
     public function storePerfilGonadotropo(Request $request, Paciente $paciente): RedirectResponse
     {
         $validated = $request->validate($this->reglasPerfilGonadotropo());
+        $idConsulta = $this->resolverConsultaId($paciente, $validated);
 
         $lh = isset($validated['lh']) ? (float) $validated['lh'] : null;
         $fsh = isset($validated['fsh']) ? (float) $validated['fsh'] : null;
 
         ResultadoPerfilGonadotropo::create([
-            'id_consulta_endocrinologica' => $validated['id_consulta_endocrinologica'],
+            'id_consulta_endocrinologica' => $idConsulta,
             'id_paciente'                 => $paciente->id_paciente,
             'id_endocrinologo'            => Auth::id(),
             'fecha_resultado'             => $validated['fecha_resultado'],
@@ -159,7 +174,7 @@ class LaboratoriosController extends Controller
     private function reglasDiferencialesEndocrinos(): array
     {
         return [
-            'id_consulta_endocrinologica'        => ['required', 'integer', 'exists:consultas_endocrinologicas,id_consulta_endocrinologica'],
+            'id_consulta_endocrinologica'        => ['nullable', 'integer'],
             'fecha_resultado'                    => ['required', 'date'],
             'tsh'                                => ['nullable', 'numeric', 'min:0'],
             't3_libre'                           => ['nullable', 'numeric', 'min:0'],
@@ -178,9 +193,10 @@ class LaboratoriosController extends Controller
     public function storeDiferencialesEndocrinos(Request $request, Paciente $paciente): RedirectResponse
     {
         $validated = $request->validate($this->reglasDiferencialesEndocrinos());
+        $idConsulta = $this->resolverConsultaId($paciente, $validated);
 
         ResultadoDiferencialEndocrino::create([
-            'id_consulta_endocrinologica'        => $validated['id_consulta_endocrinologica'],
+            'id_consulta_endocrinologica'        => $idConsulta,
             'id_paciente'                        => $paciente->id_paciente,
             'id_endocrinologo'                   => Auth::id(),
             'fecha_resultado'                    => $validated['fecha_resultado'],
@@ -228,13 +244,13 @@ class LaboratoriosController extends Controller
     private function reglasGlucosaInsulina(): array
     {
         return [
-            'id_consulta_endocrinologica' => ['required', 'integer', 'exists:consultas_endocrinologicas,id_consulta_endocrinologica'],
+            'id_consulta_endocrinologica' => ['nullable', 'integer'],
             'fecha_resultado'             => ['required', 'date'],
-            'glucosa_ayunas'              => ['nullable', 'numeric', 'min:0'],
-            'insulina_ayunas'             => ['nullable', 'numeric', 'min:0'],
-            'hemoglobina_glicosilada'     => ['nullable', 'numeric', 'min:0'],
-            'glucosa_2h_ogtt'             => ['nullable', 'numeric', 'min:0'],
-            'insulina_2h_ogtt'            => ['nullable', 'numeric', 'min:0'],
+            'glucosa_ayunas'              => ['nullable', 'numeric', 'min:20', 'max:700'],
+            'insulina_ayunas'             => ['nullable', 'numeric', 'min:0.1', 'max:300'],
+            'hemoglobina_glicosilada'     => ['nullable', 'numeric', 'min:3', 'max:20'],
+            'glucosa_2h_ogtt'             => ['nullable', 'numeric', 'min:20', 'max:700'],
+            'insulina_2h_ogtt'            => ['nullable', 'numeric', 'min:0.1', 'max:1000'],
             'hiperinsulinemia'            => ['boolean'],
             'resistencia_insulina_sugerida' => ['boolean'],
             'interpretacion'              => ['nullable', 'string', 'max:2000'],
@@ -256,6 +272,7 @@ class LaboratoriosController extends Controller
     public function storeGlucosaInsulina(Request $request, Paciente $paciente): RedirectResponse
     {
         $validated = $request->validate($this->reglasGlucosaInsulina());
+        $idConsulta = $this->resolverConsultaId($paciente, $validated);
 
         $glucosa = isset($validated['glucosa_ayunas']) ? (float) $validated['glucosa_ayunas'] : null;
         $insulina = isset($validated['insulina_ayunas']) ? (float) $validated['insulina_ayunas'] : null;
@@ -265,7 +282,7 @@ class LaboratoriosController extends Controller
         $resistenciaSugerida = ($validated['resistencia_insulina_sugerida'] ?? false) || ($homaIr !== null && $homaIr >= 2.5);
 
         ResultadoGlucosaInsulina::create([
-            'id_consulta_endocrinologica'   => $validated['id_consulta_endocrinologica'],
+            'id_consulta_endocrinologica'   => $idConsulta,
             'id_paciente'                   => $paciente->id_paciente,
             'id_endocrinologo'              => Auth::id(),
             'fecha_resultado'               => $validated['fecha_resultado'],
@@ -315,7 +332,7 @@ class LaboratoriosController extends Controller
     private function reglasPerfilLipidico(): array
     {
         return [
-            'id_consulta_endocrinologica' => ['required', 'integer', 'exists:consultas_endocrinologicas,id_consulta_endocrinologica'],
+            'id_consulta_endocrinologica' => ['nullable', 'integer'],
             'fecha_resultado'             => ['required', 'date'],
             'colesterol_total'            => ['nullable', 'numeric', 'min:0'],
             'hdl'                         => ['nullable', 'numeric', 'min:0'],
@@ -364,12 +381,13 @@ class LaboratoriosController extends Controller
     public function storePerfilLipidico(Request $request, Paciente $paciente): RedirectResponse
     {
         $validated = $request->validate($this->reglasPerfilLipidico());
+        $idConsulta = $this->resolverConsultaId($paciente, $validated);
         $indices = $this->calcularIndicesLipidicos($validated);
 
         $dislipidemia = ($validated['dislipidemia_sugerida'] ?? false) || $indices['dislipidemia_auto'];
 
         ResultadoPerfilLipidico::create([
-            'id_consulta_endocrinologica' => $validated['id_consulta_endocrinologica'],
+            'id_consulta_endocrinologica' => $idConsulta,
             'id_paciente'                 => $paciente->id_paciente,
             'id_endocrinologo'            => Auth::id(),
             'fecha_resultado'             => $validated['fecha_resultado'],

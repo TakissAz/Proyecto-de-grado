@@ -13,13 +13,14 @@ export default function CrearGlucosaInsulina({ abierto, idPaciente, idConsulta, 
     const { data, setData, post, processing, reset } = useForm({
         id_consulta_endocrinologica: idConsulta ?? '',
         fecha_resultado: '',
-        glucosa_ayunas: '', insulina_ayunas: '', homa_ir: '',
+        glucosa_ayunas: '', insulina_ayunas: '',
         hemoglobina_glicosilada: '',
         glucosa_2h_ogtt: '', insulina_2h_ogtt: '',
         hiperinsulinemia: false,
         resistencia_insulina_sugerida: false,
         interpretacion: '',
     });
+    const homaCalculado = calcularHoma(data.glucosa_ayunas, data.insulina_ayunas);
 
     function handleSubmit(e: React.FormEvent) {
         e.preventDefault();
@@ -59,16 +60,10 @@ export default function CrearGlucosaInsulina({ abierto, idPaciente, idConsulta, 
                     <div>
                         <p className="text-[11.5px] font-semibold text-ink-muted dark:text-ink-muted-dark mb-3">Valores en ayunas</p>
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                            <InputLab label="Glucosa ayunas" unidad="mg/dL" placeholder="70-99" value={data.glucosa_ayunas} onChange={(v) => setData('glucosa_ayunas', v)} />
-                            <InputLab label="Insulina ayunas" unidad="µU/mL" placeholder="2-10" value={data.insulina_ayunas} onChange={(v) => setData('insulina_ayunas', v)} />
-                            <div>
-                                <p className="text-[10.5px] font-semibold text-ink-muted dark:text-ink-muted-dark mb-1">HOMA-IR</p>
-                                <div className="relative">
-                                    <input type="number" step="0.01" placeholder="<2.5" value={data.homa_ir} onChange={(e) => setData('homa_ir', e.target.value)} className="w-full rounded-xl border border-surface-border bg-[#FAF9F6] px-4 py-2.5 text-[13px] text-ink placeholder:text-ink-muted/40 outline-none focus:border-brand-green/50 focus:ring-0 dark:border-surface-border-dark dark:bg-[#20232B] dark:text-ink-dark [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none" />
-                                </div>
-                                <p className="text-[8.5px] text-ink-muted/50 dark:text-ink-muted-dark/50 mt-0.5">≥2.5 sugiere RI · ≥3.8 severa</p>
-                            </div>
-                            <InputLab label="HbA1c" unidad="%" placeholder="4-5.6" value={data.hemoglobina_glicosilada} onChange={(v) => setData('hemoglobina_glicosilada', v)} />
+                            <InputLab label="Glucosa ayunas" unidad="mg/dL" placeholder="70-99" min={20} max={700} value={data.glucosa_ayunas} onChange={(v) => setData('glucosa_ayunas', v)} />
+                            <InputLab label="Insulina ayunas" unidad="µU/mL" placeholder="2-10" min={0.1} max={300} value={data.insulina_ayunas} onChange={(v) => setData('insulina_ayunas', v)} />
+                            <HomaCalculado valor={homaCalculado} />
+                            <InputLab label="HbA1c" unidad="%" placeholder="4-5.6" min={3} max={20} value={data.hemoglobina_glicosilada} onChange={(v) => setData('hemoglobina_glicosilada', v)} />
                         </div>
                     </div>
 
@@ -76,8 +71,8 @@ export default function CrearGlucosaInsulina({ abierto, idPaciente, idConsulta, 
                     <div>
                         <p className="text-[11.5px] font-semibold text-ink-muted dark:text-ink-muted-dark mb-3">Post carga (OGTT 2h) — opcional</p>
                         <div className="grid grid-cols-2 gap-3">
-                            <InputLab label="Glucosa 2h" unidad="mg/dL" placeholder="<140" value={data.glucosa_2h_ogtt} onChange={(v) => setData('glucosa_2h_ogtt', v)} />
-                            <InputLab label="Insulina 2h" unidad="µU/mL" placeholder="<60" value={data.insulina_2h_ogtt} onChange={(v) => setData('insulina_2h_ogtt', v)} />
+                            <InputLab label="Glucosa 2h" unidad="mg/dL" placeholder="<140" min={20} max={700} value={data.glucosa_2h_ogtt} onChange={(v) => setData('glucosa_2h_ogtt', v)} />
+                            <InputLab label="Insulina 2h" unidad="µU/mL" placeholder="<60" min={0.1} max={1000} value={data.insulina_2h_ogtt} onChange={(v) => setData('insulina_2h_ogtt', v)} />
                         </div>
                     </div>
 
@@ -109,18 +104,21 @@ export default function CrearGlucosaInsulina({ abierto, idPaciente, idConsulta, 
     );
 }
 
-function InputLab({ label, unidad, placeholder, value, onChange }: { label: string; unidad: string; placeholder: string; value: string; onChange: (v: string) => void }) {
+function InputLab({ label, unidad, placeholder, value, onChange, min, max }: { label: string; unidad: string; placeholder: string; value: string; onChange: (v: string) => void; min: number; max: number }) {
     return (
         <div>
             <p className="text-[10.5px] font-semibold text-ink-muted dark:text-ink-muted-dark mb-1">{label}</p>
             <div className="relative">
-                <input type="number" step="0.01" placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} className="w-full rounded-xl border border-surface-border bg-[#FAF9F6] px-4 py-2.5 pr-14 text-[13px] text-ink placeholder:text-ink-muted/40 outline-none focus:border-brand-green/50 focus:ring-0 dark:border-surface-border-dark dark:bg-[#20232B] dark:text-ink-dark [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none" />
+                <input type="number" step="0.01" min={min} max={max} placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} className="w-full rounded-xl border border-surface-border bg-[#FAF9F6] px-4 py-2.5 pr-14 text-[13px] text-ink placeholder:text-ink-muted/40 outline-none focus:border-brand-green/50 focus:ring-0 dark:border-surface-border-dark dark:bg-[#20232B] dark:text-ink-dark [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none" />
                 <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-medium text-ink-muted/50 dark:text-ink-muted-dark/50">{unidad}</span>
             </div>
             <p className="text-[8.5px] text-ink-muted/50 dark:text-ink-muted-dark/50 mt-0.5">Ref: {placeholder}</p>
         </div>
     );
 }
+
+function HomaCalculado({ valor }: { valor: string | null }) { return <div><p className="text-[10.5px] font-semibold text-ink-muted dark:text-ink-muted-dark mb-1">HOMA-IR calculado</p><div className="rounded-xl border border-surface-border bg-black/[0.03] px-4 py-2.5 text-[13px] font-bold text-ink dark:border-surface-border-dark dark:bg-white/[0.05] dark:text-ink-dark">{valor ?? 'Completa glucosa e insulina'}</div><p className="mt-0.5 text-[8.5px] text-ink-muted/50 dark:text-ink-muted-dark/50">(glucosa × insulina) / 405 · ≥2.5 sugiere RI</p></div>; }
+function calcularHoma(glucosa: string, insulina: string): string | null { const g = Number(glucosa); const i = Number(insulina); return g > 0 && i > 0 ? ((g * i) / 405).toFixed(2) : null; }
 
 function CheckboxItem({ label, descripcion, checked, onChange }: { label: string; descripcion: string; checked: boolean; onChange: (v: boolean) => void }) {
     return (

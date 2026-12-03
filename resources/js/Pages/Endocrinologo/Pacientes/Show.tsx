@@ -1,12 +1,11 @@
-import { useState } from 'react';
-import { Head } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Alerta from '@/Components/ui/alerta';
-import ModalNuevaConsulta from '@/Components/Consultas/ModalNuevaConsulta';
 import PerfilCabecera from './Show/PerfilCabecera';
 import PerfilDatosPersonales from './Show/PerfilDatosPersonales';
 import PerfilAccesosRapidos from './Show/PerfilAccesosRapidos';
 import type { PageProps } from '@/types';
+import { visitaSuave } from '@/Config/inertia';
 
 interface PacienteRow {
     id_paciente: number;
@@ -30,27 +29,11 @@ interface Props extends PageProps {
 }
 
 export default function Show({ paciente, flash }: Props) {
-    const [modalConsultaAbierto, setModalConsultaAbierto] = useState(false);
     const id = paciente.id_paciente;
     const nombre = paciente.nombre_completo ?? paciente.user?.name ?? 'Paciente';
 
     function enviarEstado(accion: 'activar' | 'inactivar') {
-        const form = document.createElement('form');
-        form.method = 'POST';
-        form.action = `/endocrinologo/pacientes/${id}/${accion}`;
-        form.style.display = 'none';
-
-        const csrf = document.createElement('input');
-        csrf.name = '_token';
-        csrf.value = (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement)?.content ?? '';
-
-        const method = document.createElement('input');
-        method.name = '_method';
-        method.value = 'PATCH';
-
-        form.append(csrf, method);
-        document.body.appendChild(form);
-        form.submit();
+        router.patch(`/endocrinologo/pacientes/${id}/${accion}`, {}, visitaSuave);
     }
 
     return (
@@ -58,7 +41,6 @@ export default function Show({ paciente, flash }: Props) {
             <Head title={`Paciente: ${paciente.ci}`} />
 
             <div className="space-y-5">
-                {flash?.success && <Alerta tipo="success">{flash.success}</Alerta>}
                 {flash?.error && <Alerta tipo="error">{flash.error}</Alerta>}
 
                 {/* Cabecera tipo perfil */}
@@ -72,7 +54,6 @@ export default function Show({ paciente, flash }: Props) {
                     estado={paciente.estado}
                     onActivar={() => enviarEstado('activar')}
                     onInactivar={() => enviarEstado('inactivar')}
-                    onNuevaConsulta={() => setModalConsultaAbierto(true)}
                 />
 
                 {/* Contenido en 2 columnas */}
@@ -96,13 +77,6 @@ export default function Show({ paciente, flash }: Props) {
                 </div>
             </div>
 
-            <ModalNuevaConsulta
-                abierto={modalConsultaAbierto}
-                idPaciente={id}
-                nombrePaciente={nombre}
-                urlGuardar={`/endocrinologo/pacientes/${id}/consultas`}
-                onCerrar={() => setModalConsultaAbierto(false)}
-            />
         </AuthenticatedLayout>
     );
 }

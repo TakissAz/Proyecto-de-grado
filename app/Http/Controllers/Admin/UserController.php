@@ -37,21 +37,15 @@ class UserController extends Controller
                 'estado' => $request->input('estado', ''),
                 'rol' => $request->input('rol', ''),
             ],
+            'abrirNuevo' => $request->boolean('nuevo'),
         ]);
     }
 
-    public function create(): Response
+    public function create(): RedirectResponse
     {
         $this->ensureAdministrator();
 
-        return Inertia::render('Admin/Users/Create', [
-            'roles' => $this->userService->rolesActivos(),
-            'estados' => [
-                'activo',
-                'inactivo',
-                'bloqueado',
-            ],
-        ]);
+        return redirect()->route('admin.users.index', ['nuevo' => 1]);
     }
 
     public function store(StoreUserRequest $request): RedirectResponse
@@ -99,7 +93,7 @@ class UserController extends Controller
 
         $this->userService->cambiarEstado($user, 'activo');
 
-        return back()->with('success', 'Usuario activado correctamente.');
+        return back();
     }
 
     public function inactivar(User $user): RedirectResponse
@@ -108,7 +102,7 @@ class UserController extends Controller
 
         $this->userService->cambiarEstado($user, 'inactivo');
 
-        return back()->with('success', 'Usuario inactivado correctamente.');
+        return back();
     }
 
     public function bloquear(User $user): RedirectResponse
@@ -117,7 +111,7 @@ class UserController extends Controller
 
         $this->userService->cambiarEstado($user, 'bloqueado');
 
-        return back()->with('success', 'Usuario bloqueado correctamente.');
+        return back();
     }
 
     private function ensureAdministrator(): void

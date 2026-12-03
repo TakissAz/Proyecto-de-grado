@@ -10,3 +10,6 @@ Artisan::command('inspire', function () {
 
 Schedule::command('nutricion:notificar-seguimientos-pendientes')
     ->dailyAt('23:50')->timezone('America/La_Paz')->withoutOverlapping();
+
+Schedule::command('respaldos:generar-automatico')
+    ->dailyAt('14:00')->timezone('America/La_Paz')->withoutOverlapping();

@@ -39,6 +39,14 @@ class RequerimientoNutricionalService
         $factorActividad = self::FACTORES_ACTIVIDAD[$evaluacion->nivel_actividad] ?? 1.20;
         $tmb = $this->calcularTmb($peso, $tallaCentimetros, $edad);
         $get = round($tmb * $factorActividad, 2);
+        $imc = round($peso / ($tallaMetros * $tallaMetros), 2);
+        $pmosConfirmado = $paciente->diagnosticosPmos()
+            ->where('diagnostico_confirmado', true)
+            ->exists();
+        $ri = $paciente->diagnosticosResistenciaInsulina()
+            ->where('resistencia_confirmada', true)
+            ->latest('id_diagnostico_ri')
+            ->first();
 
         $hechos = [
             'objetivo_principal' => $objetivo?->objetivo_principal,
@@ -46,6 +54,14 @@ class RequerimientoNutricionalService
             'talla' => $tallaMetros,
             'edad' => $edad,
             'nivel_actividad' => $evaluacion->nivel_actividad,
+            'imc' => $imc,
+            'diagnostico_pmos_confirmado' => $pmosConfirmado,
+            'resistencia_insulina_confirmada' => $ri !== null,
+            'grado_resistencia' => $ri?->grado_resistencia,
+            'riesgo_metabolico_pmos' => $paciente->diagnosticosPmos()
+                ->where('diagnostico_confirmado', true)
+                ->latest('id_diagnostico_pmos')
+                ->value('riesgo_metabolico'),
         ];
 
         $reglasIniciales = $this->motorReglas->evaluar($hechos);
@@ -149,6 +165,57 @@ class RequerimientoNutricionalService
             ->first();
     }
 
+    /**
+     * Compara el cálculo vigente con los datos que realmente intervienen en él.
+     * No marca cambios descriptivos que no alteran el resultado.
+     *
+     * @return array{requiere_recalculo: bool, motivos: list<string>}
+     */
+    public function estadoRecalculoPendiente(Paciente $paciente, ?RequerimientoNutricional $requerimiento): array
+    {
+        if (! $requerimiento) {
+            return ['requiere_recalculo' => false, 'motivos' => []];
+        }
+
+        $evaluacion = $this->obtenerUltimaEvaluacionActiva($paciente);
+        $objetivo = $this->obtenerUltimoObjetivoActivo($paciente);
+        $motivos = [];
+
+        if (! $evaluacion) {
+            return [
+                'requiere_recalculo' => true,
+                'motivos' => ['No existe una evaluación nutricional activa para validar el cálculo vigente.'],
+            ];
+        }
+
+        if ($evaluacion->peso !== null && abs((float) $evaluacion->peso - (float) $requerimiento->peso_referencia) > 0.001) {
+            $motivos[] = sprintf('El peso cambió de %s a %s kg.', $this->formatearNumero($requerimiento->peso_referencia), $this->formatearNumero($evaluacion->peso));
+        }
+
+        if ($evaluacion->talla !== null && abs((float) $evaluacion->talla - (float) $requerimiento->talla_referencia) > 0.001) {
+            $motivos[] = sprintf('La talla cambió de %s a %s m.', $this->formatearNumero($requerimiento->talla_referencia), $this->formatearNumero($evaluacion->talla));
+        }
+
+        if ((string) ($evaluacion->nivel_actividad ?? '') !== (string) ($requerimiento->nivel_actividad ?? '')) {
+            $motivos[] = sprintf('El nivel de actividad cambió a %s.', $this->etiqueta($evaluacion->nivel_actividad));
+        }
+
+        $edadActual = $paciente->fecha_nacimiento?->age;
+        if ($edadActual !== null && $edadActual !== $requerimiento->edad_referencia) {
+            $motivos[] = sprintf('La edad de referencia cambió de %d a %d años.', (int) $requerimiento->edad_referencia, $edadActual);
+        }
+
+        $objetivoAnterior = $requerimiento->objetivoNutricional?->objetivo_principal;
+        if ((string) ($objetivo?->objetivo_principal ?? '') !== (string) ($objetivoAnterior ?? '')) {
+            $motivos[] = sprintf('El objetivo principal cambió a %s.', $this->etiqueta($objetivo?->objetivo_principal));
+        }
+
+        return [
+            'requiere_recalculo' => $motivos !== [],
+            'motivos' => $motivos,
+        ];
+    }
+
     private function validarEvaluacion(?EvaluacionNutricional $evaluacion): void
     {
         if (! $evaluacion) {
@@ -176,5 +243,15 @@ class RequerimientoNutricionalService
             (10 * $peso) + (6.25 * $tallaCentimetros) - (5 * ($edad ?? 0)) - 161,
             2
         );
+    }
+
+    private function formatearNumero(float|string|null $valor): string
+    {
+        return number_format((float) $valor, 2, '.', '');
+    }
+
+    private function etiqueta(?string $valor): string
+    {
+        return $valor ? str_replace('_', ' ', $valor) : 'sin objetivo definido';
     }
 }

@@ -15,25 +15,52 @@ use App\Models\SeguimientoSintomaPaciente;
 use App\Models\User;
 use App\Services\Prediccion\PredictorRiesgoAdherenciaService;
 use Illuminate\Support\Collection;
+use Spatie\Activitylog\Models\Activity;
 
 class MetricasGeneralesAdminService
 {
     public function __construct(private readonly PredictorRiesgoAdherenciaService $predictor) {}
 
-    public function obtenerMetricas(): array
+    public function obtenerMetricas(array $filtros = []): array
     {
         $ahora = now();
         $hace7 = $ahora->copy()->subDays(7);
         $hace30 = $ahora->copy()->subDays(30);
-        $pacientes = Paciente::query();
-        $planes = PlanAlimentario::query();
-        $recomendaciones = RecomendacionNutricionalExperta::query();
-        $seguimientos = SeguimientoComida::query()->get();
-        $ultimosPmos = $this->ultimosPorPaciente(DiagnosticoPmos::query()->latest('id_diagnostico_pmos')->get());
-        $ultimosRi = $this->ultimosPorPaciente(DiagnosticoResistenciaInsulina::query()->latest('id_diagnostico_ri')->get());
+        $desde = $filtros['desde'] ?? null;
+        $hasta = $filtros['hasta'] ?? null;
+        $estadoPaciente = $filtros['estado_paciente'] ?? null;
+        $idsPorEstado = $estadoPaciente
+            ? Paciente::query()->where('estado', $estadoPaciente)->pluck('id_paciente')
+            : collect();
+        $aplicarEstado = fn ($query) => $query->when(
+            $estadoPaciente,
+            fn ($consulta) => $consulta->whereIn('id_paciente', $idsPorEstado),
+        );
+        $aplicarPeriodo = fn ($query, string $campo) => $query
+            ->when($desde, fn ($consulta, $fecha) => $consulta->whereDate($campo, '>=', $fecha))
+            ->when($hasta, fn ($consulta, $fecha) => $consulta->whereDate($campo, '<=', $fecha));
+
+        $pacientes = $aplicarPeriodo(
+            Paciente::query()->when($estadoPaciente, fn ($query, $estado) => $query->where('estado', $estado)),
+            'created_at',
+        );
+        $planes = $aplicarPeriodo($aplicarEstado(PlanAlimentario::query()), 'fecha_inicio');
+        $recomendaciones = $aplicarPeriodo($aplicarEstado(RecomendacionNutricionalExperta::query()), 'created_at');
+        $seguimientosConsulta = $aplicarPeriodo($aplicarEstado(SeguimientoComida::query()), 'fecha_seguimiento');
+        $seguimientos = (clone $seguimientosConsulta)->get();
+        $ultimosPmos = $this->ultimosPorPaciente(
+            $aplicarPeriodo($aplicarEstado(DiagnosticoPmos::query()), 'fecha_diagnostico')
+                ->latest('id_diagnostico_pmos')
+                ->get(),
+        );
+        $ultimosRi = $this->ultimosPorPaciente(
+            $aplicarPeriodo($aplicarEstado(DiagnosticoResistenciaInsulina::query()), 'fecha_diagnostico')
+                ->latest('id_diagnostico_ri')
+                ->get(),
+        );
         $adherencias = $this->adherenciasPorPaciente($seguimientos);
-        $pacientesConPlan = PlanAlimentario::query()->whereIn('estado_plan', ['aprobado', 'activo'])->distinct()->pluck('id_paciente');
-        $conSeguimientoReciente = SeguimientoComida::query()->whereDate('fecha_seguimiento', '>=', $hace7)->distinct()->pluck('id_paciente');
+        $pacientesConPlan = (clone $planes)->whereIn('estado_plan', ['aprobado', 'activo'])->distinct()->pluck('id_paciente');
+        $conSeguimientoReciente = (clone $seguimientosConsulta)->whereDate('fecha_seguimiento', '>=', $hace7)->distinct()->pluck('id_paciente');
 
         $resumen = [
             'total_usuarios' => User::query()->count(),
@@ -61,8 +88,8 @@ class MetricasGeneralesAdminService
             'total' => (clone $planes)->count(),
             ...$this->conteosConsulta($planes, 'estado_plan', ['sugerido', 'en_revision', 'aprobado', 'activo', 'rechazado', 'finalizado']),
             'generados_por_sistema_experto' => (clone $planes)->where('generado_por_sistema_experto', true)->count(),
-            'con_componentes_manuales' => PlanAlimentario::query()->whereHas('dias.comidas.componentes', fn ($q) => $q->where('tipo_componente', 'manual'))->count(),
-            'con_solo_recetas' => PlanAlimentario::query()->whereHas('dias.comidas.componentes')->whereDoesntHave('dias.comidas.componentes', fn ($q) => $q->where('tipo_componente', '!=', 'receta'))->count(),
+            'con_componentes_manuales' => (clone $planes)->whereHas('dias.comidas.componentes', fn ($q) => $q->where('tipo_componente', 'manual'))->count(),
+            'con_solo_recetas' => (clone $planes)->whereHas('dias.comidas.componentes')->whereDoesntHave('dias.comidas.componentes', fn ($q) => $q->where('tipo_componente', '!=', 'receta'))->count(),
         ];
 
         $recomendacionesMetricas = [
@@ -78,43 +105,44 @@ class MetricasGeneralesAdminService
         $sinSeguimientoReciente = $pacientesConPlan->diff($conSeguimientoReciente)->count();
         $seguimiento = [
             'seguimientos_comidas' => $seguimientos->count(),
-            'seguimientos_sintomas' => SeguimientoSintomaPaciente::query()->count(),
+            'seguimientos_sintomas' => $aplicarPeriodo($aplicarEstado(SeguimientoSintomaPaciente::query()), 'fecha_registro')->count(),
             'adherencia_promedio' => round((float) ($adherencias->avg() ?? 0), 1),
             'pacientes_con_seguimiento' => $adherencias->count(),
             'pacientes_baja_adherencia' => $bajaAdherencia,
             'pacientes_sin_seguimiento_reciente' => $sinSeguimientoReciente,
         ];
 
+        $citasConsulta = $aplicarPeriodo($aplicarEstado(Cita::query()), 'fecha_cita');
         $citas = [
-            'total' => Cita::query()->count(),
-            'pendientes' => Cita::query()->whereIn('estado', ['programada', 'confirmada'])->count(),
-            'realizadas' => Cita::query()->where('estado', 'atendida')->count(),
-            'canceladas' => Cita::query()->whereIn('estado', ['cancelada', 'reprogramada', 'no_asistio'])->count(),
-            'proximas' => Cita::query()->whereDate('fecha_cita', '>', $ahora)->whereIn('estado', ['programada', 'confirmada'])->count(),
-            'hoy' => Cita::query()->whereDate('fecha_cita', $ahora)->count(),
+            'total' => (clone $citasConsulta)->count(),
+            'pendientes' => (clone $citasConsulta)->whereIn('estado', ['programada', 'confirmada'])->count(),
+            'realizadas' => (clone $citasConsulta)->where('estado', 'atendida')->count(),
+            'canceladas' => (clone $citasConsulta)->whereIn('estado', ['cancelada', 'reprogramada', 'no_asistio'])->count(),
+            'proximas' => (clone $citasConsulta)->whereDate('fecha_cita', '>', $ahora)->whereIn('estado', ['programada', 'confirmada'])->count(),
+            'hoy' => (clone $citasConsulta)->whereDate('fecha_cita', $ahora)->count(),
         ];
 
         $actividad = [
-            'pacientes_registrados_ultimos_30_dias' => Paciente::query()->where('created_at', '>=', $hace30)->count(),
-            'planes_generados_ultimos_30_dias' => PlanAlimentario::query()->where('created_at', '>=', $hace30)->count(),
-            'recomendaciones_generadas_ultimos_30_dias' => RecomendacionNutricionalExperta::query()->where('created_at', '>=', $hace30)->count(),
-            'seguimientos_comidas_ultimos_7_dias' => SeguimientoComida::query()->where('created_at', '>=', $hace7)->count(),
-            'seguimientos_sintomas_ultimos_7_dias' => SeguimientoSintomaPaciente::query()->where('created_at', '>=', $hace7)->count(),
-            'retroalimentaciones_ultimos_7_dias' => RetroalimentacionPaciente::query()->where('created_at', '>=', $hace7)->count(),
-            'citas_proximos_7_dias' => Cita::query()->whereBetween('fecha_cita', [$ahora->toDateString(), $ahora->copy()->addDays(7)->toDateString()])->whereIn('estado', ['programada', 'confirmada'])->count(),
+            'pacientes_registrados_ultimos_30_dias' => (clone $pacientes)->where('created_at', '>=', $hace30)->count(),
+            'planes_generados_ultimos_30_dias' => (clone $planes)->where('created_at', '>=', $hace30)->count(),
+            'recomendaciones_generadas_ultimos_30_dias' => (clone $recomendaciones)->where('created_at', '>=', $hace30)->count(),
+            'seguimientos_comidas_ultimos_7_dias' => (clone $seguimientosConsulta)->where('created_at', '>=', $hace7)->count(),
+            'seguimientos_sintomas_ultimos_7_dias' => $aplicarPeriodo($aplicarEstado(SeguimientoSintomaPaciente::query()), 'fecha_registro')->where('created_at', '>=', $hace7)->count(),
+            'retroalimentaciones_ultimos_7_dias' => $aplicarPeriodo($aplicarEstado(RetroalimentacionPaciente::query()), 'created_at')->where('created_at', '>=', $hace7)->count(),
+            'citas_proximos_7_dias' => (clone $citasConsulta)->whereBetween('fecha_cita', [$ahora->toDateString(), $ahora->copy()->addDays(7)->toDateString()])->whereIn('estado', ['programada', 'confirmada'])->count(),
         ];
 
         $alertas = [
             'pacientes_baja_adherencia' => $bajaAdherencia,
-            'pacientes_sin_plan' => Paciente::query()->whereDoesntHave('planesAlimentarios', fn ($q) => $q->whereIn('estado_plan', ['aprobado', 'activo']))->count(),
-            'planes_pendientes_revision' => PlanAlimentario::query()->whereIn('estado_plan', ['sugerido', 'en_revision'])->count(),
+            'pacientes_sin_plan' => (clone $pacientes)->whereDoesntHave('planesAlimentarios', fn ($q) => $q->whereIn('estado_plan', ['aprobado', 'activo']))->count(),
+            'planes_pendientes_revision' => (clone $planes)->whereIn('estado_plan', ['sugerido', 'en_revision'])->count(),
             'pacientes_sin_seguimiento_reciente' => $sinSeguimientoReciente,
             'recomendaciones_pendientes' => $recomendacionesMetricas['pendientes'],
             'citas_pendientes_proximas' => $actividad['citas_proximos_7_dias'],
         ];
 
         $predicciones = ['riesgo_alto' => 0, 'riesgo_medio' => 0, 'riesgo_bajo' => 0, 'sin_datos' => 0];
-        Paciente::query()->where('estado', 'activo')->each(function (Paciente $paciente) use (&$predicciones) {
+        (clone $pacientes)->where('estado', 'activo')->each(function (Paciente $paciente) use (&$predicciones) {
             $prediccion = $this->predictor->predecir($paciente);
             if ($prediccion['sin_datos']) {
                 $predicciones['sin_datos']++;
@@ -129,7 +157,50 @@ class MetricasGeneralesAdminService
             'alertas' => $alertas,
             'alertas_admin' => $this->alertasAdmin($alertas),
             'prediccion_adherencia' => $predicciones,
+            'actividad_reciente' => $this->actividadReciente(),
         ];
+    }
+
+    private function actividadReciente(): array
+    {
+        return Activity::query()
+            ->with(['causer:id,name', 'subject'])
+            ->where('event', '!=', 'regularizacion_auditoria_historica')
+            ->latest('id')
+            ->limit(7)
+            ->get()
+            ->map(function (Activity $actividad): array {
+                $afectado = match (true) {
+                    $actividad->subject instanceof Paciente => trim(collect([
+                        $actividad->subject->nombres,
+                        $actividad->subject->apellido_paterno,
+                        $actividad->subject->apellido_materno,
+                    ])->filter()->join(' ')),
+                    $actividad->subject instanceof User => $actividad->subject->name,
+                    default => null,
+                };
+
+                return [
+                    'id' => $actividad->getKey(),
+                    'descripcion' => $actividad->description,
+                    'modulo' => $this->nombreModuloActividad($actividad->log_name),
+                    'responsable' => $actividad->causer?->name ?? 'Proceso del sistema',
+                    'afectado' => $afectado,
+                    'fecha' => $actividad->created_at?->copy()->timezone('America/La_Paz')->format('d/m/Y H:i'),
+                ];
+            })
+            ->all();
+    }
+
+    private function nombreModuloActividad(?string $log): string
+    {
+        return [
+            'pacientes' => 'Pacientes',
+            'usuarios' => 'Usuarios',
+            'accesos' => 'Accesos',
+            'respaldos_base_datos' => 'Base de datos',
+            'roles' => 'Roles',
+        ][$log] ?? ucfirst(str_replace('_', ' ', $log ?: 'Sistema'));
     }
 
     private function usuariosRol(string $rol): int

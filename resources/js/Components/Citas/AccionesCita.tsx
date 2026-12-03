@@ -4,6 +4,7 @@ import { CalendarClock, Check, CircleCheckBig, UserX, X, XCircle } from 'lucide-
 import clsx from 'clsx';
 import { Boton } from '@/Components/ui/boton';
 import type { CitaData } from './tipos';
+import { visitaSuave } from '@/Config/inertia';
 
 interface Props {
     cita: CitaData;
@@ -58,7 +59,7 @@ export default function AccionesCita({ cita, prefijo, compactas = false }: Props
         if (!cita.id_cita) return;
         setProcesando(true);
         router.post(`/${prefijo}/citas/${cita.id_cita}/${accion}`, {}, {
-            preserveScroll: true,
+            ...visitaSuave,
             onFinish: () => setProcesando(false),
         });
     };
@@ -67,7 +68,7 @@ export default function AccionesCita({ cita, prefijo, compactas = false }: Props
         if (!motivo.trim() || !cita.id_cita) return;
         setProcesando(true);
         router.post(`/${prefijo}/citas/${cita.id_cita}/cancelar`, { motivo_cancelacion: motivo }, {
-            preserveScroll: true,
+            ...visitaSuave,
             onSuccess: () => { setCancelando(false); setMotivo(''); },
             onFinish: () => setProcesando(false),
         });

@@ -32,7 +32,7 @@ export default function FormularioEditarDiagnosticoPmos({ abierto, diagnostico, 
             await axios.put(`/endocrinologo/diagnosticos/pmos/${diagnostico.id_diagnostico_pmos}`, {
                 ...datos, fenotipo_pmos: datos.fenotipo_pmos || null, severidad_clinica: datos.severidad_clinica || null, riesgo_metabolico: datos.riesgo_metabolico || null,
             }, { headers: { Accept: 'application/json' } });
-            setMensaje('Diagnóstico clínico PMOS actualizado correctamente.'); onSuccess();
+            onSuccess();
         } catch (error) {
             const r = (error as AxiosError<{ message?: string; errors?: Errores }>).response;
             const erroresRespuesta = r?.data?.errors ?? {};
@@ -108,7 +108,7 @@ export default function FormularioEditarDiagnosticoPmos({ abierto, diagnostico, 
                     <CampoTexto label="Conclusión médica" value={datos.conclusion_medica} onChange={(v) => setDatos({ ...datos, conclusion_medica: v })} error={errores.conclusion_medica?.[0]} />
                     <CampoTexto label="Recomendaciones médicas" value={datos.recomendaciones_medicas} onChange={(v) => setDatos({ ...datos, recomendaciones_medicas: v })} error={errores.recomendaciones_medicas?.[0]} />
 
-                    {mensaje && <div className={clsx('rounded-xl px-4 py-2.5 text-[11.5px]', Object.keys(errores).length ? 'border border-category-fruits/20 bg-category-fruits/5 text-category-fruits' : 'border border-brand-green/20 bg-brand-green/5 text-brand-green-dark dark:text-brand-green')}>{mensaje}</div>}
+                    {mensaje && <div className="rounded-xl border border-category-fruits/20 bg-category-fruits/5 px-4 py-2.5 text-[11.5px] text-category-fruits">{mensaje}</div>}
 
                     <div className="flex items-center justify-end gap-3 border-t border-surface-border pt-4 dark:border-surface-border-dark">
                         <Boton type="button" variante="ghost" tamano="sm" onClick={onCerrar}>Cancelar</Boton>

@@ -2,6 +2,7 @@ import { useForm } from '@inertiajs/react';
 import { X, ShieldAlert, Save, Skull, HeartCrack, Ban, XOctagon, AlertTriangle } from 'lucide-react';
 import { useEffect, useState, useRef } from 'react';
 import { Boton } from '@/Components/ui/boton';
+import PortalModal from '@/Components/ui/portal-modal';
 import clsx from 'clsx';
 import type { Registro } from '../../tipos';
 
@@ -49,12 +50,13 @@ export default function ModalRestricciones({ abierto, cerrar, registro, paciente
 
     const enviar = (e: React.FormEvent) => {
         e.preventDefault();
-        const opts = { preserveScroll: true, preserveState: false, onSuccess: () => { reset(); cerrar(); } };
+        const opts = { preserveScroll: true, preserveState: true, replace: true, showProgress: false, onSuccess: () => { reset(); cerrar(); } };
         id ? put(url, opts) : post(url, opts);
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 backdrop-blur-[3px] p-4">
+        <PortalModal>
+        <div className="fixed inset-0 z-[1000] flex items-center justify-center overflow-y-auto bg-black/65 p-4 backdrop-blur-sm">
             <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-surface-border bg-surface-card shadow-2xl dark:border-surface-border-dark dark:bg-surface-card-dark">
 
                 {/* Header */}
@@ -118,6 +120,7 @@ export default function ModalRestricciones({ abierto, cerrar, registro, paciente
                 </form>
             </div>
         </div>
+        </PortalModal>
     );
 }
 

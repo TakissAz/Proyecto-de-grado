@@ -10,6 +10,8 @@ use App\Models\RequerimientoNutricional;
 use App\Models\User;
 use App\Services\SistemaExperto\OrquestadorNutricionalExpertoService;
 use App\Services\SistemaExperto\PersistenciaRecomendacionNutricionalExpertaService;
+use App\Services\SistemaExperto\HechosNutricionalesSistemaExpertoService;
+use App\Services\Nutricion\EstadoActualizacionRecomendacionNutricionalService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -132,6 +134,24 @@ class RecomendacionNutricionalExpertaTest extends TestCase
         $recomendacion = $this->persistencia()->guardar($paciente, $respuesta);
         $this->assertSame(['maní'], $recomendacion->hechos_utilizados['alergias']);
         $this->assertSame(['avena'], $recomendacion->hechos_utilizados['alimentos_preferidos']);
+    }
+
+    public function test_detecta_cambios_en_los_hechos_que_vuelven_obsoleta_la_orientacion(): void
+    {
+        [$paciente, $nutricionista] = $this->contexto();
+        $requerimiento = $this->requerimiento($paciente, $nutricionista);
+        $respuesta = $this->respuesta();
+        $respuesta['trazabilidad']['hechos_utilizados'] = app(HechosNutricionalesSistemaExpertoService::class)
+            ->construirHechosNutricionales($paciente);
+        $recomendacion = $this->persistencia()->guardar($paciente, $respuesta, $nutricionista, $requerimiento);
+
+        $paciente->evaluacionesNutricionales()->latest('id_evaluacion_nutricional')->firstOrFail()->update(['peso' => 75]);
+
+        $estado = app(EstadoActualizacionRecomendacionNutricionalService::class)
+            ->evaluar($paciente, $recomendacion, $requerimiento);
+
+        $this->assertTrue($estado['requiere_actualizacion']);
+        $this->assertContains('Se actualizaron los datos de evaluación nutricional.', $estado['motivos']);
     }
 
     public function test_comando_debug_existe_y_tolera_paciente_inexistente(): void

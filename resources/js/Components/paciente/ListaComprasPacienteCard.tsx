@@ -60,10 +60,10 @@ export default function ListaComprasPacienteCard({ lista }: { lista: ListaCompra
                                 className="inline-flex items-center gap-1.5 rounded-xl border border-[#E0D9CC] dark:border-[#333740] px-4 py-2.5 text-[11px] font-semibold text-[#8B7D6B] dark:text-ink-muted-dark hover:bg-[#F5F0E6] dark:hover:bg-[#252830] transition-colors">
                                 <Clipboard size={13} /> {copiado ? '✓ Copiada' : 'Copiar todo'}
                             </button>
-                            <button type="button" onClick={() => window.print()}
+                            <a href={route('paciente.lista-compras.reporte-pdf')} target="_blank" rel="noreferrer"
                                 className="inline-flex items-center gap-1.5 rounded-xl border border-[#E0D9CC] dark:border-[#333740] px-4 py-2.5 text-[11px] font-semibold text-[#8B7D6B] dark:text-ink-muted-dark hover:bg-[#F5F0E6] dark:hover:bg-[#252830] transition-colors">
                                 <Download size={13} /> Descargar PDF
-                            </button>
+                            </a>
                         </div>
                     </div>
 

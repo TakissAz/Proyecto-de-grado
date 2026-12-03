@@ -23,11 +23,11 @@ class DiagnosticoPmosService
             'evaluacionesEcograficas',
         ]);
 
-        $historia = $paciente->historiaMenstrual->first();
-        $hiperandrogenismo = $paciente->historiaHiperandrogenica->first();
-        $androgenico = $paciente->resultadosPerfilAndrogenico->first();
-        $diferencial = $paciente->resultadosDiferencialesEndocrinos->first();
-        $ecografia = $paciente->evaluacionesEcograficas->first();
+        $historia = $paciente->historiaMenstrual->sortByDesc('id_historia_menstrual')->first();
+        $hiperandrogenismo = $paciente->historiaHiperandrogenica->sortByDesc('id_historia_hiperandrogenica')->first();
+        $androgenico = $paciente->resultadosPerfilAndrogenico->sortByDesc('id_perfil_androgenico')->first();
+        $diferencial = $paciente->resultadosDiferencialesEndocrinos->sortByDesc('id_diferencial_endocrino')->first();
+        $ecografia = $paciente->evaluacionesEcograficas->sortByDesc('id_ecografia')->first();
 
         // Criterio 1: Alteración ovulatoria
         $cumpleAlteracionOvulatoria = false;

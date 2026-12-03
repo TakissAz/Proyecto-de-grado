@@ -5,6 +5,7 @@ import TextInput from '@/Components/TextInput';
 import GuestLayout from '@/Layouts/GuestLayout';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { FormEventHandler } from 'react';
+import { soloLetras } from '@/Config/validacion';
 
 export default function Register() {
     const { data, setData, post, processing, errors, reset } = useForm({
@@ -33,7 +34,7 @@ export default function Register() {
                         className="mt-1 block w-full"
                         autoComplete="name"
                         isFocused={true}
-                        onChange={(e) => setData('name', e.target.value)}
+                        onChange={(e) => setData('name', soloLetras(e.target.value))}
                         required
                     />
                     <InputError message={errors.name} className="mt-2" />

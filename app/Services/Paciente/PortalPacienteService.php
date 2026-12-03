@@ -4,6 +4,7 @@ namespace App\Services\Paciente;
 
 use App\Models\PlanAlimentario;
 use App\Models\User;
+use App\Services\Nutricion\DisponibilidadHorariaPacienteService;
 use App\Services\Nutricion\HistorialPlanesAlimentariosService;
 use Illuminate\Support\Carbon;
 
@@ -16,13 +17,14 @@ class PortalPacienteService
         private readonly SeguimientoSintomasPacienteService $sintomas,
         private readonly CitasPacienteService $citas,
         private readonly HistorialPlanesAlimentariosService $historialPlanes,
+        private readonly DisponibilidadHorariaPacienteService $disponibilidadHoraria,
     ) {}
 
     public function obtenerDashboard(User $user): array
     {
         $paciente = $user->paciente()->first();
         if (! $paciente) {
-            return ['paciente' => null, 'planAlimentario' => null, 'resumenAdherencia' => null, 'indicadoresSiguientePlan' => null, 'listaCompras' => null, 'progresoPaciente' => null, 'seguimientoSintomas' => null, 'citasPaciente' => null, 'historialPlanes'=>['planes'=>[],'comparacion'=>['tiene_plan_anterior'=>false,'cambios'=>[],'mensaje'=>'Todavía no existe un plan anterior para comparar.'],'total_planes'=>0], 'retroalimentaciones' => ['items' => [], 'total_no_leidas' => 0]];
+            return ['paciente' => null, 'planAlimentario' => null, 'resumenAdherencia' => null, 'indicadoresSiguientePlan' => null, 'listaCompras' => null, 'progresoPaciente' => null, 'seguimientoSintomas' => null, 'citasPaciente' => null, 'historialPlanes' => ['planes' => [], 'comparacion' => ['tiene_plan_anterior' => false, 'cambios' => [], 'mensaje' => 'Todavía no existe un plan anterior para comparar.'], 'total_planes' => 0], 'retroalimentaciones' => ['items' => [], 'total_no_leidas' => 0], 'disponibilidadHoraria' => $this->disponibilidadHoraria->resumenVacio()];
         }
 
         $planes = $paciente->planesAlimentarios()
@@ -37,13 +39,14 @@ class PortalPacienteService
                 'dias.comidas.seguimientosComidas' => fn ($query) => $query->where('id_paciente', $paciente->getKey()),
             ])->get();
 
-        $hoy = Carbon::today('America/La_Paz');
+        $ahora = Carbon::now('America/La_Paz');
+        $hoy = $ahora->copy()->startOfDay();
         $plan = $planes->first(fn (PlanAlimentario $item) => $this->estadoPeriodo($item, $hoy) === 'vigente')
             ?? $planes->first(fn (PlanAlimentario $item) => $this->estadoPeriodo($item, $hoy) === 'programado')
             ?? $planes->first();
         // La compra corresponde exclusivamente a un plan que se está aplicando hoy.
         // Nunca reutilizamos ingredientes de un plan futuro o ya vencido.
-        $planVigente = $plan && $this->estadoPeriodo($plan, $hoy) === 'vigente' ? $plan : null;
+        $planVigente = $plan && $this->estaDisponibleParaPreparacion($plan, $hoy) ? $plan : null;
 
         return [
             'paciente' => [
@@ -54,7 +57,7 @@ class PortalPacienteService
                 'telefono' => $paciente->telefono,
                 'estado' => $paciente->estado,
             ],
-            'planAlimentario' => $plan ? $this->transformarPlan($plan, $hoy) : null,
+            'planAlimentario' => $plan ? $this->transformarPlan($plan, $hoy, $ahora) : null,
             'resumenAdherencia' => $plan ? $this->seguimientos->calcularResumenAdherencia($plan, $paciente) : null,
             'indicadoresSiguientePlan' => $plan ? $this->seguimientos->calcularIndicadoresParaSiguientePlan($plan, $paciente) : null,
             'listaCompras' => $planVigente ? $this->listaCompras->generarParaPlan($planVigente) : null,
@@ -63,6 +66,7 @@ class PortalPacienteService
             'citasPaciente' => $this->citas->obtenerResumen($paciente),
             'retroalimentaciones' => $this->retroalimentaciones($paciente),
             'historialPlanes' => $this->historialPlanes->obtenerParaPaciente($paciente),
+            'disponibilidadHoraria' => $this->disponibilidadHoraria->obtenerResumen($paciente),
         ];
     }
 
@@ -103,7 +107,7 @@ class PortalPacienteService
         ];
     }
 
-    private function transformarPlan(PlanAlimentario $plan, Carbon $hoy): array
+    private function transformarPlan(PlanAlimentario $plan, Carbon $hoy, Carbon $ahora): array
     {
         $recomendacion = $plan->recomendacionNutricionalExperta;
         $estadoPeriodo = $this->estadoPeriodo($plan, $hoy);
@@ -118,6 +122,7 @@ class PortalPacienteService
             'fecha_inicio' => $plan->fecha_inicio?->toDateString(),
             'fecha_fin' => $plan->fecha_fin?->toDateString(),
             'fecha_actual_bolivia' => $hoy->toDateString(),
+            'hora_actual_bolivia' => $ahora->format('H:i'),
             'estado_periodo' => $estadoPeriodo,
             'numero_dia_actual' => $diaActual?->numero_dia,
             'objetivos' => $this->nutrientes($plan, '_objetivo'),
@@ -167,21 +172,38 @@ class PortalPacienteService
 
     private function estadoPeriodo(PlanAlimentario $plan, Carbon $hoy): string
     {
-        if ($plan->fecha_inicio && $plan->fecha_inicio->gt($hoy)) return 'programado';
-        if ($plan->fecha_fin && $plan->fecha_fin->lt($hoy)) return 'vencido';
+        if ($plan->fecha_inicio && $plan->fecha_inicio->gt($hoy)) {
+            return 'programado';
+        }
+        if ($plan->fecha_fin && $plan->fecha_fin->lt($hoy)) {
+            return 'vencido';
+        }
+
         return 'vigente';
+    }
+
+    private function estaDisponibleParaPreparacion(PlanAlimentario $plan, Carbon $hoy): bool
+    {
+        if ($plan->fecha_fin && $plan->fecha_fin->lt($hoy)) {
+            return false;
+        }
+
+        return ! $plan->fecha_inicio || $plan->fecha_inicio->lte($hoy->copy()->addDay());
     }
 
     private function transformarSeguimiento($seguimiento): array
     {
         $campos = [
-            'estado_cumplimiento', 'porcentaje_consumido', 'nivel_agrado', 'desea_repetir',
+            'estado_cumplimiento', 'registro_tardio', 'porcentaje_consumido', 'nivel_agrado', 'desea_repetir',
             'nivel_saciedad', 'nivel_hambre_posterior', 'ansiedad_posterior', 'presento_molestia',
             'tipo_molestia', 'intensidad_molestia', 'dificultad_preparacion', 'consiguio_ingredientes',
             'motivo_no_cumplimiento', 'comida_reemplazo', 'motivo_reemplazo', 'comentario_paciente',
             'sugerencia_paciente', 'observacion_para_siguiente_plan',
         ];
-        if (! $seguimiento) return array_merge(array_fill_keys($campos, null), ['estado_cumplimiento' => 'pendiente', 'updated_at' => null]);
+        if (! $seguimiento) {
+            return array_merge(array_fill_keys($campos, null), ['estado_cumplimiento' => 'pendiente', 'updated_at' => null]);
+        }
+
         return array_merge($seguimiento->only($campos), ['updated_at' => $seguimiento->updated_at?->toISOString()]);
     }
 
@@ -190,16 +212,24 @@ class PortalPacienteService
         return collect(['calorias', 'proteinas', 'carbohidratos', 'grasas', 'fibra'])
             ->mapWithKeys(function (string $campo) use ($modelo, $sufijo) {
                 $atributo = $campo === 'fibra' && $sufijo === '_totales' ? 'fibra_total' : $campo.$sufijo;
+
                 return [$campo => (float) ($modelo->{$atributo} ?? 0)];
             })->all();
     }
 
     private function lista(mixed $valor): array
     {
-        if (is_array($valor)) return array_values(array_filter($valor));
-        if (! is_string($valor) || trim($valor) === '') return [];
+        if (is_array($valor)) {
+            return array_values(array_filter($valor));
+        }
+        if (! is_string($valor) || trim($valor) === '') {
+            return [];
+        }
         $json = json_decode($valor, true);
-        if (is_array($json)) return array_values(array_filter($json));
+        if (is_array($json)) {
+            return array_values(array_filter($json));
+        }
+
         return array_values(array_filter(array_map('trim', preg_split('/[,;\n]+/', $valor) ?: [])));
     }
 }

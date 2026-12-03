@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Endocrinologo;
 use App\Http\Controllers\Controller;
 use App\Models\EvaluacionEcografica;
 use App\Models\Paciente;
+use App\Support\Endocrinologia\ContextoConsultaEndocrinologica;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -15,10 +16,14 @@ use Inertia\Response;
 
 class EcografiaController extends Controller
 {
+    public function __construct(private readonly ContextoConsultaEndocrinologica $contextoConsulta)
+    {
+    }
+
     private function reglas(): array
     {
         return [
-            'id_consulta_endocrinologica' => ['required', 'integer', 'exists:consultas_endocrinologicas,id_consulta_endocrinologica'],
+            'id_consulta_endocrinologica' => ['nullable', 'integer'],
             'fecha_ecografia'             => ['required', 'date'],
             'tipo_ecografia'              => ['nullable', 'string', Rule::in(['transvaginal', 'abdominal', 'otra'])],
             'volumen_ovario_derecho'      => ['nullable', 'numeric', 'min:0'],
@@ -52,6 +57,7 @@ class EcografiaController extends Controller
     public function store(Request $request, Paciente $paciente): RedirectResponse
     {
         $validated = $request->validate($this->reglas());
+        $consulta = $this->contextoConsulta->resolver($paciente, isset($validated['id_consulta_endocrinologica']) ? (int) $validated['id_consulta_endocrinologica'] : null);
         $morfologia = $this->evaluarMorfologia($validated);
 
         $archivoPath = null;
@@ -63,7 +69,7 @@ class EcografiaController extends Controller
         }
 
         EvaluacionEcografica::create([
-            'id_consulta_endocrinologica' => $validated['id_consulta_endocrinologica'],
+            'id_consulta_endocrinologica' => $consulta->id_consulta_endocrinologica,
             'id_paciente'                 => $paciente->id_paciente,
             'id_endocrinologo'            => Auth::id(),
             'fecha_ecografia'             => $validated['fecha_ecografia'],

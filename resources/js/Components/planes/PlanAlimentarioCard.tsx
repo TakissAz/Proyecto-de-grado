@@ -22,7 +22,6 @@ const fechaLegible = (valor: string | null | undefined) => {
     return new Intl.DateTimeFormat('es-BO', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' })
         .format(new Date(Date.UTC(Number(anio), Number(mes) - 1, Number(dia))));
 };
-const nombrePlanLegible = (valor: string) => valor.replace(/\s*-\s*\d{4}-\d{2}-\d{2}\s*$/, '').trim() || 'Plan alimentario semanal';
 const manana = () => {
     const fecha = new Date();
     fecha.setDate(fecha.getDate() + 1);
@@ -34,7 +33,7 @@ export default function PlanAlimentarioCard({ plan, recomendacion, puedeGenerar,
     const recargar = () => modoDetalle
         ? router.reload()
         : router.reload({ only: ['planAlimentarioPrincipal', 'recomendacionExpertaAprobada', 'puedeGenerarPlanSemanal', 'historialPlanes', 'analiticaEvolucion', 'seguimientoPaciente'] });
-    const accion: Accion = async (clave, fn) => { setCargando(clave); setMensaje(''); try { await fn(); setEsError(false); setMensaje('Operación realizada correctamente.'); recargar() } catch (e) { setEsError(true); setMensaje(errorDe(e)) } finally { setCargando('') } };
+    const accion: Accion = async (clave, fn) => { setCargando(clave); setMensaje(''); try { await fn(); setEsError(false); recargar() } catch (e) { setEsError(true); setMensaje(errorDe(e)) } finally { setCargando('') } };
     const recomendacionAprobada = !!recomendacion && ['aprobado', 'validado'].includes(recomendacion.estado_validacion_experta);
     const puedeGenerarSeguro = puedeGenerar && recomendacionAprobada;
     const generar = () => {
@@ -61,7 +60,7 @@ export default function PlanAlimentarioCard({ plan, recomendacion, puedeGenerar,
     const editable = !!plan && ['sugerido', 'en_revision'].includes(plan.estado_plan);
     const validable = !!plan && ['sugerido', 'en_revision', 'aprobado', 'rechazado'].includes(plan.estado_plan);
     const finalizable = !!plan && ['aprobado', 'activo'].includes(plan.estado_plan);
-    const finalizar = () => plan && router.post(route('nutricionista.planes.finalizar-y-generar-siguiente', plan.id_plan_alimentario), { fecha_inicio: fechaNuevo || null, observacion_finalizacion: observacion || null }, { preserveScroll: true, onStart: () => setCargando('finalizar'), onSuccess: () => { setModalCiclo(false); setEsError(false); setMensaje('Plan finalizado y nueva planificación generada.'); recargar() }, onError: e => { setEsError(true); setMensaje(Object.values(e)[0] ?? 'No se pudo finalizar.') }, onFinish: () => setCargando('') });
+    const finalizar = () => plan && router.post(route('nutricionista.planes.finalizar-y-generar-siguiente', plan.id_plan_alimentario), { fecha_inicio: fechaNuevo || null, observacion_finalizacion: observacion || null }, { preserveScroll: true, onStart: () => setCargando('finalizar'), onSuccess: () => { setModalCiclo(false); setEsError(false); recargar() }, onError: e => { setEsError(true); setMensaje(Object.values(e)[0] ?? 'No se pudo finalizar.') }, onFinish: () => setCargando('') });
 
     if (soloPlanificacion && plan) {
         return <PlanificacionSemanal dias={plan.dias} editable={editable} alimentos={alimentos} recetas={recetas} accion={accion} recargar={recargar} />;
@@ -77,35 +76,31 @@ export default function PlanAlimentarioCard({ plan, recomendacion, puedeGenerar,
                         <CalendarDays size={18} strokeWidth={1.8} />
                     </div>
                     <div>
-                        <p className="text-[9.5px] font-semibold uppercase tracking-wider text-brand-green-dark dark:text-brand-green">Planificación profesional</p>
+                        <p className="text-[9.5px] font-semibold uppercase tracking-wider text-brand-green-dark dark:text-brand-green">Plan semanal</p>
                         <h3 className="text-[14px] font-bold text-ink dark:text-ink-dark">Plan alimentario semanal</h3>
-                        <p className="text-[11px] text-ink-muted dark:text-ink-muted-dark">7 días · desayuno, almuerzo, merienda y cena</p>
+                        <p className="text-[11px] text-ink-muted dark:text-ink-muted-dark">7 días · 4 comidas por día</p>
                     </div>
                 </div>
-                {plan && <Badge color={plan.estado_plan === 'aprobado' || plan.estado_plan === 'activo' ? 'green' : plan.estado_plan === 'rechazado' ? 'red' : 'orange'}>{etiqueta(plan.estado_plan)}</Badge>}
+                {plan && <div className="flex items-center gap-2">
+                    <Badge color={plan.estado_plan === 'aprobado' || plan.estado_plan === 'activo' ? 'green' : plan.estado_plan === 'rechazado' ? 'red' : 'orange'}>{etiqueta(plan.estado_plan)}</Badge>
+                    {finalizable && <button type="button" onClick={() => setModalCiclo(true)} className="inline-flex items-center gap-1.5 rounded-lg border border-surface-border px-3 py-1.5 text-[10px] font-semibold text-ink-muted transition-colors hover:border-brand-orange/35 hover:text-brand-orange dark:border-surface-border-dark dark:text-ink-muted-dark"><CalendarDays size={12} strokeWidth={1.8} /> Finalizar</button>}
+                </div>}
             </div>
 
             {/* Elección del origen del plan */}
             {!plan && (
                 <div className="grid gap-3 md:grid-cols-2">
                     <div className={clsx('rounded-2xl border p-4', puedeGenerarSeguro ? 'border-brand-green/25 bg-brand-green/[.04]' : 'border-surface-border bg-black/[.015] opacity-70 dark:border-surface-border-dark dark:bg-white/[.02]')}>
-                        <div className="flex items-start gap-3"><div className="rounded-xl bg-brand-green/12 p-2.5 text-brand-green-dark dark:text-brand-green"><Sparkles size={18}/></div><div><h4 className="text-[12.5px] font-bold text-ink dark:text-ink-dark">Con asistencia experta</h4><p className="mt-1 text-[10px] leading-relaxed text-ink-muted">Genera una propuesta desde la recomendación validada para que nutrición la revise.</p></div></div>
+                        <div className="flex items-start gap-3"><div className="rounded-xl bg-brand-green/12 p-2.5 text-brand-green-dark dark:text-brand-green"><Sparkles size={18}/></div><div><h4 className="text-[12.5px] font-bold text-ink dark:text-ink-dark">Usar orientación clínica</h4><p className="mt-1 text-[10px] leading-relaxed text-ink-muted">Crea una propuesta con los datos clínicos ya revisados.</p></div></div>
                         <button type="button" onClick={() => setModalGenerar(true)} disabled={!puedeGenerarSeguro || !!cargando} className="mt-4 inline-flex h-9 w-full items-center justify-center gap-2 rounded-xl bg-brand-green px-3 text-[10.5px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-35"><Sparkles size={13}/> Generar propuesta</button>
-                        {!puedeGenerarSeguro && <p className="mt-2 text-[9px] text-ink-muted">Requiere una recomendación experta aprobada.</p>}
+                        {!puedeGenerarSeguro && <p className="mt-2 text-[9px] text-ink-muted">Requiere una orientación clínica aprobada.</p>}
                     </div>
                     <div className="rounded-2xl border border-info/25 bg-info/[.035] p-4">
                         <div className="flex items-start gap-3"><div className="rounded-xl bg-info/10 p-2.5 text-info"><Pencil size={18}/></div><div><h4 className="text-[12.5px] font-bold text-ink dark:text-ink-dark">Planificación manual</h4><p className="mt-1 text-[10px] leading-relaxed text-ink-muted">Crea los 7 días y completa personalmente recetas, porciones y horarios.</p></div></div>
                         <button type="button" onClick={() => setModalManual(true)} disabled={!!cargando || !pacienteId} className="mt-4 inline-flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-info/30 bg-info/10 px-3 text-[10.5px] font-bold text-info hover:bg-info/15 disabled:opacity-35"><Plus size={13}/> Crear plan manual</button>
-                        <p className="mt-2 text-[9px] text-ink-muted">No utiliza ni modifica el sistema experto.</p>
+                        <p className="mt-2 text-[9px] text-ink-muted">Puedes completar recetas, porciones y horarios a tu criterio.</p>
                     </div>
                 </div>
-            )}
-
-            {finalizable && (
-                <button type="button" onClick={() => setModalCiclo(true)}
-                    className="inline-flex items-center gap-2 rounded-lg border border-brand-orange/30 px-4 py-2 text-[11.5px] font-semibold text-brand-orange transition-colors hover:bg-brand-orange/8">
-                    <CalendarDays size={14} strokeWidth={1.8} /> Finalizar plan y generar siguiente
-                </button>
             )}
 
             {plan && (
@@ -120,24 +115,23 @@ export default function PlanAlimentarioCard({ plan, recomendacion, puedeGenerar,
                                     <div className="rounded-xl bg-brand-green/15 p-2.5 text-brand-green-dark dark:text-brand-green"><Sparkles size={18} /></div>
                                     <div>
                                         <p className="text-[9.5px] font-semibold uppercase tracking-wider text-brand-green-dark dark:text-brand-green">Alternativa disponible</p>
-                                        <h4 className="mt-0.5 text-[12.5px] font-bold text-ink dark:text-ink-dark">¿Prefieres una propuesta del sistema experto?</h4>
-                                        <p className="mt-1 max-w-2xl text-[10.5px] leading-relaxed text-ink-muted dark:text-ink-muted-dark">El sistema tomará la orientación experta validada y preparará los 7 días con recetas sugeridas. Tu borrador manual quedará guardado en el historial como reemplazado.</p>
+                                        <h4 className="mt-0.5 text-[12.5px] font-bold text-ink dark:text-ink-dark">Crear una propuesta con la orientación clínica</h4>
+                                        <p className="mt-1 max-w-2xl text-[10.5px] leading-relaxed text-ink-muted dark:text-ink-muted-dark">Se prepararán los 7 días para tu revisión. El borrador manual se conservará en el historial.</p>
                                     </div>
                                 </div>
                                 <button type="button" onClick={() => setModalGenerar(true)} disabled={!puedeGenerarSeguro || !!cargando}
                                     className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-xl bg-brand-green px-3.5 text-[10.5px] font-bold text-white transition hover:bg-brand-green-dark disabled:cursor-not-allowed disabled:opacity-40">
-                                    <Sparkles size={13} /> Usar propuesta experta
+                                    <Sparkles size={13} /> Crear propuesta
                                 </button>
                             </div>
-                            {!puedeGenerarSeguro && <p className="mt-3 rounded-lg bg-black/[0.035] px-3 py-2 text-[9.5px] text-ink-muted dark:bg-white/[0.04] dark:text-ink-muted-dark">Primero genera y aprueba la orientación en la etapa <b>Cálculo</b>; luego podrás crear la propuesta experta desde aquí.</p>}
+                            {!puedeGenerarSeguro && <p className="mt-3 rounded-lg bg-black/[0.035] px-3 py-2 text-[9.5px] text-ink-muted dark:bg-white/[0.04] dark:text-ink-muted-dark">Primero aprueba la orientación en la etapa <b>Cálculo</b>; después podrás crear la propuesta desde aquí.</p>}
                         </section>
                     )}
 
                     {/* Datos del plan */}
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1.1fr_1.5fr_1fr]">
-                        <DatoItem label="Plan vigente" valor={nombrePlanLegible(plan.nombre)} icono={<CalendarDays size={15} />} />
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         <DatoItem label="Periodo de aplicación" valor={`${fechaLegible(plan.fecha_inicio)} — ${fechaLegible(plan.fecha_fin)}`} secundario={`${plan.duracion_dias || 7} días de planificación`} icono={<CalendarDays size={15} />} />
-                        <DatoItem label="Energía semanal" valor={`${n(plan.calorias_totales)} kcal`} secundario={`${n(num(plan.calorias_totales) / Math.max(plan.duracion_dias || 7, 1))} kcal por día`} destacar icono={<Sparkles size={15} />} />
+                        <DatoItem label="Energía por día" valor={`${n(num(plan.calorias_totales) / Math.max(plan.duracion_dias || 7, 1))} kcal`} secundario={`${n(plan.calorias_totales)} kcal en toda la semana`} destacar icono={<Sparkles size={15} />} />
                     </div>
 
                     {/* Balance semanal */}
@@ -165,7 +159,7 @@ export default function PlanAlimentarioCard({ plan, recomendacion, puedeGenerar,
                     </div>
 
                     {!editable && (
-                        <div className="flex items-center gap-2 rounded-xl border border-brand-green/20 bg-brand-green/5 px-4 py-2.5 dark:bg-brand-green/[0.06]">
+                        <div className="flex items-center gap-2 rounded-xl border border-surface-border bg-black/[0.015] px-4 py-2.5 dark:border-surface-border-dark dark:bg-white/[0.02]">
                             <CheckCircle2 size={13} strokeWidth={1.8} className="text-brand-green-dark dark:text-brand-green" />
                             <span className="text-[11.5px] text-ink dark:text-ink-dark">El contenido del plan ya fue validado y no puede editarse. Su decisión profesional sí puede cambiar entre aprobado y rechazado.</span>
                         </div>
@@ -177,8 +171,8 @@ export default function PlanAlimentarioCard({ plan, recomendacion, puedeGenerar,
             )}
 
             {/* Mensaje */}
-            {mensaje && (
-                <div className={clsx('rounded-xl px-4 py-2.5 text-[11.5px]', esError ? 'border border-category-fruits/20 bg-category-fruits/5 text-category-fruits' : 'border border-brand-green/20 bg-brand-green/5 text-brand-green-dark dark:text-brand-green')}>
+            {mensaje && esError && (
+                <div className="rounded-xl border border-category-fruits/20 bg-category-fruits/5 px-4 py-2.5 text-[11.5px] text-category-fruits">
                     {mensaje}
                 </div>
             )}
@@ -200,7 +194,7 @@ export default function PlanAlimentarioCard({ plan, recomendacion, puedeGenerar,
                 <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 backdrop-blur-[3px] p-4">
                     <div className="w-full max-w-md space-y-4 rounded-2xl border border-surface-border bg-surface-card p-6 shadow-2xl dark:border-surface-border-dark dark:bg-surface-card-dark">
                         <div>
-                            <h3 className="text-[15px] font-bold text-ink dark:text-ink-dark">{plan && editable && !plan.generado_por_sistema_experto ? 'Cambiar a propuesta experta' : 'Programar plan semanal'}</h3>
+                            <h3 className="text-[15px] font-bold text-ink dark:text-ink-dark">{plan && editable && !plan.generado_por_sistema_experto ? 'Crear nueva propuesta' : 'Programar plan semanal'}</h3>
                             <p className="mt-1 text-[12px] leading-relaxed text-ink-muted dark:text-ink-muted-dark">{plan && editable && !plan.generado_por_sistema_experto ? 'Se conservará el borrador manual en el historial y el sistema preparará una nueva propuesta de 7 días para tu revisión.' : 'Elige la fecha de inicio que necesites. El sistema calculará exactamente 7 días consecutivos.'}</p>
                         </div>
                         <div>
@@ -213,7 +207,7 @@ export default function PlanAlimentarioCard({ plan, recomendacion, puedeGenerar,
                             <Boton type="button" variante="ghost" tamano="sm" onClick={() => setModalGenerar(false)} disabled={!!cargando}>Cancelar</Boton>
                             <Boton type="button" variante="primary" tamano="sm" onClick={generar} disabled={!!cargando || !fechaInicio}>
                                 {cargando === 'generar' ? <LoaderCircle size={14} className="animate-spin" /> : <CalendarDays size={14} />}
-                                {plan && editable && !plan.generado_por_sistema_experto ? 'Crear propuesta experta' : 'Generar 7 días'}
+                                {plan && editable && !plan.generado_por_sistema_experto ? 'Crear propuesta' : 'Generar 7 días'}
                             </Boton>
                         </div>
                     </div>
@@ -251,22 +245,22 @@ export default function PlanAlimentarioCard({ plan, recomendacion, puedeGenerar,
     );
 }
 
-/* Origen del plan */
+/* Criterio clínico del plan */
 function Origen({ plan, recomendacion }: { plan: PlanAlimentario; recomendacion: RecomendacionNutricionalExperta | null }) {
     return (
-        <div className="rounded-2xl border border-brand-green/25 bg-gradient-to-br from-brand-green/[0.07] to-transparent p-4 dark:from-brand-green/[0.08]">
+        <div className="rounded-2xl border border-surface-border bg-black/[0.015] p-4 dark:border-surface-border-dark dark:bg-white/[0.02]">
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                    <h4 className="flex items-center gap-1.5 text-[12.5px] font-bold text-ink dark:text-ink-dark"><Sparkles size={13} className="text-brand-green-dark dark:text-brand-green" /> Fundamento del plan</h4>
-                    <p className="mt-0.5 text-[10.5px] text-ink-muted dark:text-ink-muted-dark">{plan.generado_por_sistema_experto ? 'Propuesta construida desde una recomendación experta y revisada por nutrición.' : 'Plan elaborado manualmente por nutricionista.'}</p>
+                    <h4 className="flex items-center gap-1.5 text-[12.5px] font-bold text-ink dark:text-ink-dark"><Sparkles size={13} className="text-brand-green-dark dark:text-brand-green" /> Criterio del plan</h4>
+                    <p className="mt-0.5 text-[10.5px] text-ink-muted dark:text-ink-muted-dark">{plan.generado_por_sistema_experto ? 'Propuesta basada en el contexto clínico registrado y revisada por nutrición.' : 'Plan elaborado manualmente por nutrición.'}</p>
                 </div>
-                {plan.generado_por_sistema_experto && <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-green/15 px-3 py-1.5 text-[10px] font-bold text-brand-green-dark dark:text-brand-green"><CheckCircle2 size={11} /> Asistencia experta</span>}
+                {plan.generado_por_sistema_experto && <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-green/10 px-3 py-1.5 text-[10px] font-bold text-brand-green-dark dark:text-brand-green"><CheckCircle2 size={11} /> Datos clínicos integrados</span>}
             </div>
             {recomendacion && (
                 <div className="mt-4 grid gap-2 sm:grid-cols-3">
-                    <DatoMini label="Enfoque nutricional" valor={etiqueta(recomendacion.enfoque_nutricional_experto)} color="green" />
-                    <DatoMini label="Prioridad de intervención" valor={etiqueta(recomendacion.prioridad_nutricional)} color="orange" />
-                    <DatoMini label="Validación profesional" valor={etiqueta(recomendacion.estado_validacion_experta)} color="blue" />
+                    <DatoMini label="Enfoque" valor={etiqueta(recomendacion.enfoque_nutricional_experto)} />
+                    <DatoMini label="Prioridad" valor={etiqueta(recomendacion.prioridad_nutricional)} />
+                    <DatoMini label="Revisión" valor={etiqueta(recomendacion.estado_validacion_experta)} />
                 </div>
             )}
         </div>
@@ -287,22 +281,22 @@ function Resumen({ plan }: { plan: PlanAlimentario }) {
     const apariencia = (porcentaje: number, esMetaMinima = false) => {
         if (esMetaMinima && porcentaje >= 85) return {
             etiqueta: porcentaje >= 100 ? 'Objetivo cubierto' : 'Próximo al objetivo',
-            borde: 'border-brand-green/30 bg-brand-green/[0.045]',
+            borde: 'border-surface-border bg-black/[0.015] dark:border-surface-border-dark dark:bg-white/[0.02]',
             barra: 'bg-brand-green', texto: 'text-brand-green-dark dark:text-brand-green',
         };
         if (porcentaje < 70 || porcentaje > 130) return {
             etiqueta: porcentaje < 70 ? 'Muy por debajo' : 'Muy por encima',
-            borde: 'border-category-others/35 bg-category-others/[0.055]',
+            borde: 'border-surface-border bg-black/[0.015] dark:border-surface-border-dark dark:bg-white/[0.02]',
             barra: 'bg-category-others', texto: 'text-category-others',
         };
         if (porcentaje < 85 || porcentaje > 115) return {
             etiqueta: porcentaje < 85 ? 'Por debajo' : 'Por encima',
-            borde: 'border-brand-orange/35 bg-brand-orange/[0.055]',
+            borde: 'border-surface-border bg-black/[0.015] dark:border-surface-border-dark dark:bg-white/[0.02]',
             barra: 'bg-brand-orange', texto: 'text-brand-orange',
         };
         return {
             etiqueta: 'Dentro del rango',
-            borde: 'border-brand-green/30 bg-brand-green/[0.045]',
+            borde: 'border-surface-border bg-black/[0.015] dark:border-surface-border-dark dark:bg-white/[0.02]',
             barra: 'bg-brand-green', texto: 'text-brand-green-dark dark:text-brand-green',
         };
     };
@@ -310,10 +304,8 @@ function Resumen({ plan }: { plan: PlanAlimentario }) {
     return (
         <div className="space-y-3">
             <div>
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted dark:text-ink-muted-dark">Balance nutricional semanal</p>
-                <p className="mt-1 max-w-3xl text-[10px] leading-relaxed text-ink-muted/90 dark:text-ink-muted-dark/90">
-                    Cada porcentaje indica cuánto aporta el plan frente a la meta de los {dias} días: total planificado ÷ meta semanal × 100. Un 100% equivale a cubrir exactamente la meta.
-                </p>
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted dark:text-ink-muted-dark">Resumen de metas semanales</p>
+                <p className="mt-1 text-[10px] leading-relaxed text-ink-muted/90 dark:text-ink-muted-dark/90">Compara lo planificado con la meta de los {dias} días.</p>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                 {datos.map(([l, o, p, u]) => {
@@ -322,14 +314,6 @@ function Resumen({ plan }: { plan: PlanAlimentario }) {
                     const pct = Math.min(Math.max(porcentajeReal, 0), 100);
                     const esFibra = l === 'Fibra';
                     const estado = apariencia(porcentajeReal, esFibra);
-                    const diferencia = porcentajeReal - 100;
-                    const lectura = esFibra && diferencia >= 0
-                        ? `Cubre el mínimo recomendado y aporta ${n(diferencia)}% adicional`
-                        : diferencia < 0
-                        ? `Falta ${n(Math.abs(diferencia))}% para alcanzar la meta`
-                        : diferencia > 0
-                            ? `Supera la meta en ${n(diferencia)}%`
-                            : 'Meta cubierta exactamente';
                     return (
                         <div key={l} className={clsx('relative overflow-hidden rounded-xl border px-3 py-3', estado.borde)}>
                             <div className="flex items-center justify-between gap-2"><p className="text-[9px] font-semibold uppercase tracking-wider text-ink-muted dark:text-ink-muted-dark">{l}</p><span className={clsx('text-[8px] font-bold', estado.texto)}>{estado.etiqueta}</span></div>
@@ -338,17 +322,12 @@ function Resumen({ plan }: { plan: PlanAlimentario }) {
                                 <div className={clsx('h-full rounded-full transition-all duration-500', estado.barra)} style={{ width: `${pct}%` }} />
                             </div>
                             <p className={clsx('mt-1.5 text-[10px] font-bold', estado.texto)}>{objetivo ? `${n(porcentajeReal)}% de la meta` : 'Sin meta definida'}</p>
-                            {objetivo > 0 && <p className="mt-1 text-[8.5px] leading-snug text-ink-muted dark:text-ink-muted-dark">{lectura}</p>}
                         </div>
                     );
                 })}
             </div>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-surface-border bg-black/[0.015] px-3 py-2.5 text-[9px] text-ink-muted dark:border-surface-border-dark dark:bg-white/[0.02] dark:text-ink-muted-dark">
-                <span className="font-semibold text-ink dark:text-ink-dark">Cómo interpretarlo:</span>
-                <span><i className="mr-1.5 inline-block h-2 w-2 rounded-full bg-category-others" />Menos de 70% o más de 130%: diferencia amplia</span>
-                <span><i className="mr-1.5 inline-block h-2 w-2 rounded-full bg-brand-orange" />70–84% o 116–130%: requiere ajuste</span>
-                <span><i className="mr-1.5 inline-block h-2 w-2 rounded-full bg-brand-green" />85–115%: rango esperado</span>
-                <span>En fibra, 100% representa el mínimo recomendado; un valor mayor se revisa según tolerancia.</span>
+            <div className="rounded-xl border border-surface-border bg-black/[0.015] px-3 py-2.5 text-[9.5px] text-ink-muted dark:border-surface-border-dark dark:bg-white/[0.02] dark:text-ink-muted-dark">
+                <b className="text-ink dark:text-ink-dark">Lectura rápida:</b> entre 85% y 115% se considera dentro del rango esperado. En fibra, 100% cubre el mínimo recomendado.
             </div>
         </div>
     );
@@ -629,7 +608,7 @@ function Macros({ valores }: { valores: unknown[] }) {
 /* DatoItem */
 function DatoItem({ label, valor, secundario, destacar, icono }: { label: string; valor: string; secundario?: string; destacar?: boolean; icono?: React.ReactNode }) {
     return (
-        <div className={clsx('rounded-xl border px-3.5 py-3', destacar ? 'border-brand-green/25 bg-brand-green/[0.045]' : 'border-surface-border bg-black/[0.02] dark:border-surface-border-dark dark:bg-white/[0.03]')}>
+        <div className="rounded-xl border border-surface-border bg-black/[0.02] px-3.5 py-3 dark:border-surface-border-dark dark:bg-white/[0.03]">
             <div className="flex items-center gap-1.5"><span className={destacar ? 'text-brand-green-dark dark:text-brand-green' : 'text-ink-muted'}>{icono}</span><p className="text-[9px] font-semibold uppercase tracking-wider text-ink-muted dark:text-ink-muted-dark">{label}</p></div>
             <p className={clsx('mt-1 text-[12.5px] font-bold leading-snug', destacar ? 'text-brand-green-dark dark:text-brand-green' : 'text-ink dark:text-ink-dark')}>{valor}</p>
             {secundario && <p className="mt-1 text-[9.5px] text-ink-muted dark:text-ink-muted-dark">{secundario}</p>}
@@ -637,10 +616,9 @@ function DatoItem({ label, valor, secundario, destacar, icono }: { label: string
     );
 }
 
-function DatoMini({ label, valor, color }: { label: string; valor: string; color: 'green' | 'orange' | 'blue' }) {
-    const estilos = { green: 'border-brand-green/20 bg-brand-green/[0.045]', orange: 'border-brand-orange/20 bg-brand-orange/[0.045]', blue: 'border-info/20 bg-info/[0.04]' };
+function DatoMini({ label, valor }: { label: string; valor: string }) {
     return (
-        <div className={clsx('rounded-xl border px-3 py-2.5', estilos[color])}>
+        <div className="rounded-xl border border-surface-border bg-black/[0.02] px-3 py-2.5 dark:border-surface-border-dark dark:bg-white/[0.03]">
             <p className="text-[9px] font-semibold uppercase tracking-wider text-ink-muted dark:text-ink-muted-dark">{label}</p>
             <p className="text-[11px] font-bold capitalize text-ink dark:text-ink-dark">{valor}</p>
         </div>

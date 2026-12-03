@@ -23,6 +23,9 @@ class OrquestadorNutricionalExpertoService
         try {
             $hechos = $this->hechosService->construirHechosNutricionales($paciente);
             $respuesta = $this->zenService->evaluarRecomendacionNutricional($hechos);
+            // Se guarda el mismo contexto enviado al motor, aunque una versión antigua
+            // del servicio experto devuelva una trazabilidad parcial o plana.
+            $respuesta['trazabilidad']['hechos_utilizados'] = $hechos;
             $requerimiento = $paciente->requerimientosNutricionales()
                 ->where('estado', true)
                 ->latest('id_requerimiento_nutricional')

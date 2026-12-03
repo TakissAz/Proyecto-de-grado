@@ -140,3 +140,14 @@ def test_habitos_alterados_generan_recomendaciones() -> None:
     assert "horarios regulares" in texto
     assert "desayuno" in texto
     assert "hambre nocturna" in texto
+
+
+def test_horarios_de_la_paciente_se_integran_en_la_recomendacion() -> None:
+    resultado = evaluar(
+        disponibilidad_horaria_completa=True,
+        horarios_comidas=[
+            {"dia_semana": 4, "tipo_comida": "desayuno", "hora_desde": "09:00", "hora_hasta": "10:00"},
+        ],
+    )["resultado"]
+    texto = " ".join(resultado["recomendaciones"]).lower()
+    assert "horarios informados por la paciente" in texto

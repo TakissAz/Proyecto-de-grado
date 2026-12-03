@@ -69,6 +69,10 @@ class NutricionService:
             recomendaciones.append("Incorporar un desayuno equilibrado dentro de los cuatro tiempos de comida.")
         if hechos.get("horarios_regulares") is False:
             recomendaciones.append("Establecer horarios regulares para desayuno, almuerzo, merienda y cena.")
+        if hechos.get("disponibilidad_horaria_completa") is False:
+            recomendaciones.append("Completar los horarios disponibles de la paciente antes de planificar las comidas.")
+        elif hechos.get("horarios_comidas"):
+            recomendaciones.append("Programar las comidas dentro de los horarios informados por la paciente.")
 
         resultado["restricciones"] = list(dict.fromkeys(restricciones))
         resultado["recomendaciones"] = list(dict.fromkeys(recomendaciones))
@@ -103,6 +107,10 @@ class NutricionService:
             reglas.append("NUT-ANSIEDAD-COMIDA")
         if hechos.get("cena_tardia") is True:
             reglas.append("NUT-CENA-TARDIA")
+        if hechos.get("disponibilidad_horaria_completa") is True:
+            reglas.append("NUT-HORARIOS-PACIENTE")
+        else:
+            reglas.append("NUT-HORARIOS-PENDIENTES")
         if any(hechos.get(campo) for campo in (
             "alergias", "intolerancias", "alimentos_restringidos",
             "alimentos_no_tolerados", "alimentos_rechazados",
