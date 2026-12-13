@@ -75,7 +75,7 @@ export default function PanelSeguimientoEndocrinologico({ panel, pacienteId }: {
                 <div className={clsx('flex h-10 w-10 shrink-0 items-center justify-center rounded-xl', e.elegible ? 'bg-brand-green/15 text-brand-green-dark dark:text-brand-green' : 'bg-brand-orange/15 text-brand-orange')}>
                     {e.elegible ? <ShieldCheck size={19} /> : <ShieldX size={19} />} </div>
                 <div className="flex-1"><p className="text-[13px] font-bold">Elegibilidad para planificación nutricional</p><p className="mt-1 text-[11px] text-ink-muted dark:text-ink-muted-dark">{e.motivo}</p>
-                    <div className="mt-3 flex flex-wrap gap-2"><EstadoDiagnostico nombre="PMOS" dato={e.pmos} /><EstadoDiagnostico nombre="Resistencia a la insulina" dato={e.ri} /></div>
+                    <div className="mt-3 flex flex-wrap gap-2"><EstadoDiagnostico nombre="SOMP" dato={e.pmos} /><EstadoDiagnostico nombre="Resistencia a la insulina" dato={e.ri} /></div>
                 </div>
                 <span className={clsx('rounded-lg px-2.5 py-1 text-[10px] font-bold', e.elegible ? 'bg-brand-green/15 text-brand-green-dark dark:text-brand-green' : 'bg-brand-orange/15 text-brand-orange')}>{e.elegible ? 'Habilitada' : 'Bloqueada'}</span>
             </div>

@@ -92,6 +92,10 @@ class PerfilClinicoService
             ['Perfil androgénico', $paciente->resultadosPerfilAndrogenico->first(), 'id_perfil_androgenico'],
             ['Diagnósticos diferenciales', $paciente->resultadosDiferencialesEndocrinos->first(), 'id_diferencial_endocrino'],
             ['Ecografía', $paciente->evaluacionesEcograficas->first(), 'id_ecografia'],
+            ['Evaluación física', $paciente->evaluacionesFisicasEndocrinas->first(), null],
+            ['Glucosa e insulina', $paciente->resultadosGlucosaInsulina->first(), null],
+            ['Perfil lipídico', $paciente->resultadosPerfilLipidico->first(), null],
+            ['Antecedentes endocrino-metabólicos', $paciente->antecedentesEndocrinoMetabolicos->first(), null],
         ]);
 
         if (! $diagnostico) {
@@ -104,6 +108,8 @@ class PerfilClinicoService
             'Perfil androgénico' => (bool) $diagnostico->cumple_hiperandrogenismo_bioquimico !== (bool) ($evaluacion['cumple_hiperandrogenismo_bioquimico'] ?? false),
             'Diagnósticos diferenciales' => (bool) $diagnostico->diagnosticos_diferenciales_descartados !== (bool) ($evaluacion['diagnosticos_diferenciales_descartados'] ?? false),
             'Ecografía' => (bool) $diagnostico->cumple_morfologia_ovarica !== (bool) ($evaluacion['cumple_morfologia_ovarica'] ?? false),
+            'Estratificación clínica' => $diagnostico->severidad_clinica !== ($evaluacion['severidad_clinica_sugerida'] ?? 'no_clasificada')
+                || $diagnostico->riesgo_metabolico !== ($evaluacion['riesgo_metabolico_sugerido'] ?? 'no_evaluado'),
         ];
 
         return $this->agregarCambiosDetectados($cambios, $comparaciones);
@@ -284,7 +290,7 @@ class PerfilClinicoService
         if ($secciones['consulta_endocrinologica']['completada'] && ! $secciones['diagnostico_pmos']['completada']) {
             $alertas[] = [
                 'tipo' => 'warning',
-                'mensaje' => 'Diagnóstico PMOS pendiente de evaluación.',
+                'mensaje' => 'Diagnóstico SOMP pendiente de evaluación.',
                 'seccion' => 'diagnostico_pmos',
             ];
         }
@@ -626,7 +632,7 @@ class PerfilClinicoService
     }
 
     /**
-     * Obtiene el diagnóstico PMOS registrado más reciente (si existe).
+     * Obtiene el diagnóstico SOMP registrado más reciente (si existe).
      */
     private function obtenerDiagnosticoPmos(Paciente $paciente): ?array
     {

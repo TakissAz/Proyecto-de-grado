@@ -52,7 +52,7 @@ th{background:#f2f7f5;color:#365d54}
 <h2>Filtros aplicados</h2>
 <div>
     @if($filtros['tipo'] ?? false)<span class="filtro">Tipo: {{ ucfirst($filtros['tipo']) }}</span>@endif
-    @if($filtros['morfologia'] ?? false)<span class="filtro">Morfología: {{ $filtros['morfologia'] === 'compatible' ? 'Compatible PMOS' : 'Sin criterios' }}</span>@endif
+    @if($filtros['morfologia'] ?? false)<span class="filtro">Morfología: {{ $filtros['morfologia'] === 'compatible' ? 'Compatible SOMP' : 'Sin criterios' }}</span>@endif
     @if($filtros['desde'] ?? false)<span class="filtro">Desde: {{ $filtros['desde'] }}</span>@endif
     @if($filtros['hasta'] ?? false)<span class="filtro">Hasta: {{ $filtros['hasta'] }}</span>@endif
 </div>
@@ -62,7 +62,7 @@ th{background:#f2f7f5;color:#365d54}
 <table class="stats">
     <tr>
         <td><div class="num">{{ $stats['total'] }}</div><div class="label">Ecografías</div></td>
-        <td><div class="num {{ $stats['compatibles'] ? 'alto' : '' }}">{{ $stats['compatibles'] }}</div><div class="label">Compatibles PMOS</div></td>
+        <td><div class="num {{ $stats['compatibles'] ? 'alto' : '' }}">{{ $stats['compatibles'] }}</div><div class="label">Compatibles SOMP</div></td>
         <td><div class="num {{ $stats['porcentaje'] >= 50 ? 'alto' : '' }}">{{ $stats['porcentaje'] }}%</div><div class="label">% compatibilidad</div></td>
         <td><div class="num {{ $stats['promedio_vol_od'] && $stats['promedio_vol_od'] >= 10 ? 'alto' : '' }}">{{ $stats['promedio_vol_od'] ? round($stats['promedio_vol_od'], 1) : '—' }}</div><div class="label">Prom. Vol. OD (mL)</div></td>
         <td><div class="num {{ $stats['promedio_vol_oi'] && $stats['promedio_vol_oi'] >= 10 ? 'alto' : '' }}">{{ $stats['promedio_vol_oi'] ? round($stats['promedio_vol_oi'], 1) : '—' }}</div><div class="label">Prom. Vol. OI (mL)</div></td>
@@ -70,7 +70,7 @@ th{background:#f2f7f5;color:#365d54}
 </table>
 
 @if($stats['total'] === 1)
-<div class="distribution-box"><div class="label">Clasificación del estudio incluido</div><div class="single-state {{ $stats['compatibles'] ? 'compatible' : '' }}">{{ $stats['compatibles'] ? 'Morfología compatible con PMOS' : 'Sin criterios morfológicos marcados para PMOS' }}</div><div class="meta">Un resultado binario se presenta como estado clínico y no como porcentaje.</div></div>
+<div class="distribution-box"><div class="label">Clasificación del estudio incluido</div><div class="single-state {{ $stats['compatibles'] ? 'compatible' : '' }}">{{ $stats['compatibles'] ? 'Morfología compatible con SOMP' : 'Sin criterios morfológicos marcados para SOMP' }}</div><div class="meta">Un resultado binario se presenta como estado clínico y no como porcentaje.</div></div>
 @elseif($stats['total'] > 1)
 @php($sinCriterios=$stats['total']-$stats['compatibles']) @php($pctSinCriterios=100-$stats['porcentaje'])
 <div class="distribution-box"><div class="label">Distribución de los estudios incluidos</div><div class="distribution-track"><span class="compatible" style="width:{{ $stats['porcentaje'] }}%"></span><span class="without" style="width:{{ $pctSinCriterios }}%"></span></div><table class="distribution-legend"><tr><td><span class="dot compatible"></span>Compatibles: <b>{{ $stats['compatibles'] }}</b> ({{ $stats['porcentaje'] }}%)</td><td><span class="dot without"></span>Sin criterios: <b>{{ $sinCriterios }}</b> ({{ $pctSinCriterios }}%)</td></tr></table></div>
@@ -81,7 +81,7 @@ th{background:#f2f7f5;color:#365d54}
     <div class="latest-title">Lectura del estudio más reciente</div>
     <div class="latest-value">{{ $ultimoRegistro->fecha_ecografia?->format('d/m/Y') ?? 'Sin fecha' }} · {{ $ultimoRegistro->tipo_ecografia ? ucfirst($ultimoRegistro->tipo_ecografia) : 'Tipo no especificado' }}</div>
     <table class="latest-grid"><tr>
-        <td><span class="label">Morfología</span><br><b class="{{ $ultimoRegistro->morfologia_compatible_pmos ? 'alto' : '' }}">{{ $ultimoRegistro->morfologia_compatible_pmos ? 'Compatible PMOS' : 'Sin criterios marcados' }}</b></td>
+        <td><span class="label">Morfología</span><br><b class="{{ $ultimoRegistro->morfologia_compatible_pmos ? 'alto' : '' }}">{{ $ultimoRegistro->morfologia_compatible_pmos ? 'Compatible SOMP' : 'Sin criterios marcados' }}</b></td>
         <td><span class="label">Volumen OD / OI</span><br><b>{{ $ultimoRegistro->volumen_ovario_derecho ?? '—' }} / {{ $ultimoRegistro->volumen_ovario_izquierdo ?? '—' }} mL</b></td>
         <td><span class="label">Folículos OD / OI</span><br><b>{{ $ultimoRegistro->foliculos_ovario_derecho ?? '—' }} / {{ $ultimoRegistro->foliculos_ovario_izquierdo ?? '—' }}</b></td>
         <td><span class="label">Distribución periférica</span><br><b>{{ $ultimoRegistro->distribucion_periferica ? 'Presente' : 'No reportada' }}</b></td>
@@ -97,7 +97,7 @@ th{background:#f2f7f5;color:#365d54}
     <td>
         <img class="eco-image" src="{{ $estudio->imagen_pdf }}" alt="Imagen ecográfica del {{ $estudio->fecha_ecografia?->format('d/m/Y') }}">
         <div class="image-caption"><strong>{{ $estudio->fecha_ecografia?->format('d/m/Y') ?? 'Sin fecha' }} · {{ $estudio->tipo_ecografia ? ucfirst($estudio->tipo_ecografia) : 'Ecografía' }}</strong><br>
-            {{ $estudio->morfologia_compatible_pmos ? 'Morfología compatible con PMOS.' : 'Sin criterios ecográficos marcados para PMOS.' }}
+            {{ $estudio->morfologia_compatible_pmos ? 'Morfología compatible con SOMP.' : 'Sin criterios ecográficos marcados para SOMP.' }}
         </div>
     </td>
     @if($indice % 2 === 1)</tr><tr>@endif
@@ -133,7 +133,7 @@ th{background:#f2f7f5;color:#365d54}
             <td class="{{ $r->foliculos_ovario_derecho !== null && $r->foliculos_ovario_derecho >= 12 ? 'alto' : '' }}">{{ $r->foliculos_ovario_derecho ?? '—' }}</td>
             <td class="{{ $r->foliculos_ovario_izquierdo !== null && $r->foliculos_ovario_izquierdo >= 12 ? 'alto' : '' }}">{{ $r->foliculos_ovario_izquierdo ?? '—' }}</td>
             <td>{{ $r->distribucion_periferica ? 'Sí' : 'No' }}</td>
-            <td>@if($r->morfologia_compatible_pmos)<span class="chip chip-red">Compatible PMOS</span>@else<span class="chip chip-green">Sin criterios</span>@endif</td>
+            <td>@if($r->morfologia_compatible_pmos)<span class="chip chip-red">Compatible SOMP</span>@else<span class="chip chip-green">Sin criterios</span>@endif</td>
         </tr>
         @if($r->observaciones)<tr><td colspan="8" class="interp">Obs.: {{ $r->observaciones }}</td></tr>@endif
         @endforeach
@@ -142,7 +142,7 @@ th{background:#f2f7f5;color:#365d54}
 @endif
 
 <div class="note">
-    <b>Nota clínica:</b> Se consideran criterios de morfología ovárica compatible con PMOS un volumen ovárico ≥ 10 mL o un conteo folicular ≥ 12 en al menos un ovario (criterio de Rotterdam). Los valores destacados en rojo superan dichos umbrales. La interpretación diagnóstica es responsabilidad del profesional tratante.
+    <b>Nota clínica:</b> Se consideran criterios de morfología ovárica compatible con SOMP un volumen ovárico ≥ 10 mL o un conteo folicular ≥ 12 en al menos un ovario (criterio de Rotterdam). Los valores destacados en rojo superan dichos umbrales. La interpretación diagnóstica es responsabilidad del profesional tratante.
 </div>
 
 <div class="footer">Reporte confidencial · Ecografía de {{ $nombrePaciente }}</div>

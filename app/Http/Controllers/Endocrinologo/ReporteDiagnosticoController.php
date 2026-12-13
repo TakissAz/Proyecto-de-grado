@@ -14,7 +14,7 @@ class ReporteDiagnosticoController extends Controller
     public function generarPmos(Paciente $paciente): Response
     {
         $datos = $this->datosReporte($paciente);
-        abort_if($datos['pmos'] === null, 404, 'No existe un diagnóstico PMOS registrado para esta paciente.');
+        abort_if($datos['pmos'] === null, 404, 'No existe un diagnóstico SOMP registrado para esta paciente.');
 
         return Pdf::loadView('pdf.diagnostico-pmos', $datos)
             ->setPaper('a4')

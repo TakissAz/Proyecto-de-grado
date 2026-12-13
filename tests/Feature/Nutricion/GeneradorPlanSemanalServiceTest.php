@@ -20,12 +20,12 @@ class GeneradorPlanSemanalServiceTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_no_genera_desde_recomendacion_pendiente(): void
+    public function test_genera_propuesta_desde_orientacion_pendiente_para_revision_profesional(): void
     {
-        $this->expectException(DomainException::class);
-        $this->expectExceptionMessage('aprobada o validada');
+        $plan = $this->generador()->generarDesdeRecomendacion($this->recomendacion('pendiente'));
 
-        $this->generador()->generarDesdeRecomendacion($this->recomendacion('pendiente'));
+        $this->assertTrue($plan->exists);
+        $this->assertSame('sugerido', $plan->estado_plan);
     }
 
     public function test_no_genera_desde_recomendacion_rechazada(): void
@@ -338,6 +338,7 @@ class GeneradorPlanSemanalServiceTest extends TestCase
         $this->assertSame('13.72', $componente->grasas);
         $this->assertSame('6.86', $componente->fibra);
         $this->assertStringContainsString('Puntaje experto:', $componente->observaciones);
+        $this->assertMatchesRegularExpression('/Metas en rango: \d\/5\./', $componente->observaciones);
         $this->assertStringContainsString('Coincide con el tipo', $componente->observaciones);
         $this->assertStringContainsString('Porción ajustada', $componente->observaciones);
     }
@@ -359,6 +360,28 @@ class GeneradorPlanSemanalServiceTest extends TestCase
             $plan->dias->sum(fn ($dia) => (float) $dia->calorias_totales),
             (float) $plan->calorias_totales
         );
+    }
+
+    public function test_recalibra_porciones_de_recetas_si_un_macro_supera_el_rango_semanal(): void
+    {
+        $recetas = [
+            ['desayuno', 400, 30, 41, 15.56, 7.75],
+            ['almuerzo', 640, 48, 65.60, 24.89, 12.40],
+            ['merienda', 240, 18, 24.60, 9.33, 4.65],
+            ['cena', 320, 24, 32.80, 12.44, 6.20],
+        ];
+        foreach ($recetas as [$tipo, $calorias, $proteinas, $carbohidratos, $grasas, $fibra]) {
+            $this->receta("{$tipo} para balance", $tipo, [], $calorias, $proteinas, $carbohidratos, $grasas, $fibra);
+        }
+
+        $plan = $this->generador()->generarDesdeRecomendacion($this->recomendacion('aprobado'));
+        $metaCarbohidratos = (float) $plan->carbohidratos_objetivo * 7;
+
+        $this->assertLessThanOrEqual($metaCarbohidratos * 1.15 + .02, (float) $plan->carbohidratos_totales);
+        $this->assertGreaterThanOrEqual($metaCarbohidratos * .85, (float) $plan->carbohidratos_totales);
+        $this->assertTrue($plan->dias->flatMap->comidas->flatMap->componentes->contains(
+            fn ($componente): bool => str_contains((string) $componente->observaciones, 'Porción recalibrada por el sistema experto')
+        ));
     }
 
     private function generar(): PlanAlimentario

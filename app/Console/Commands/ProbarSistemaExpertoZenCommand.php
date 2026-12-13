@@ -37,7 +37,7 @@ class ProbarSistemaExpertoZenCommand extends Command
 
             $this->line('Health: '.data_get($health, 'status', 'desconocido'));
             $this->line(sprintf(
-                'PMOS: confirmado=%s, fenotipo=%s, confianza=%.2f',
+                'SOMP: confirmado=%s, fenotipo=%s, confianza=%.2f',
                 $this->booleano(data_get($pmos, 'resultado.diagnostico_confirmado')),
                 data_get($pmos, 'resultado.fenotipo_pmos', 'N/A'),
                 (float) data_get($pmos, 'trazabilidad.confianza_experta', 0)

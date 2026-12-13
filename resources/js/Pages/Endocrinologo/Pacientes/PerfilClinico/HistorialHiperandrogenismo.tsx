@@ -10,6 +10,7 @@ import type { HiperandrogenismoData } from './tipos';
 
 interface RegistroHistorial extends HiperandrogenismoData {
     estado?: string;
+    fecha_control?: string | null;
     created_at?: string | null;
     updated_at?: string | null;
 }
@@ -32,7 +33,7 @@ export default function HistorialHiperandrogenismo({ paciente, registros }: Prop
         return registros.filter(r => {
             if (signo && !(r as unknown as Record<string, boolean>)[signo]) return false;
             if (progresion && r.progresion_sintomas !== progresion) return false;
-            const fecha = (r.created_at ?? '').slice(0, 10);
+            const fecha = (r.fecha_control ?? r.created_at ?? '').slice(0, 10);
             if (desde && fecha < desde) return false;
             if (hasta && fecha > hasta) return false;
             return true;
@@ -216,7 +217,7 @@ function RegistroCard({ registro: r, numero }: { registro: RegistroHistorial; nu
                         {numero}
                     </div>
                     <p className="text-[11.5px] font-semibold text-ink dark:text-ink-dark">Evaluación #{numero}</p>
-                    <span className="text-[10px] text-ink-muted dark:text-ink-muted-dark">{r.created_at ?? ''}</span>
+                    <span className="text-[10px] text-ink-muted dark:text-ink-muted-dark">{r.fecha_control ?? r.created_at ?? ''}</span>
                 </div>
                 {r.progresion_sintomas && (
                     <Badge color={r.progresion_sintomas === 'progresivo' ? 'red' : r.progresion_sintomas === 'regresivo' ? 'green' : 'gray'}>
@@ -258,7 +259,7 @@ function RegistroCard({ registro: r, numero }: { registro: RegistroHistorial; nu
 function GraficoEvolucionHA({ registros }: { registros: RegistroHistorial[] }) {
     const ordenados = [...registros].reverse();
     const ferriman = ordenados.map(r => r.puntaje_ferriman_gallwey ?? null);
-    const fechas = ordenados.map(r => r.created_at ?? '—');
+    const fechas = ordenados.map(r => r.fecha_control ?? r.created_at ?? '—');
     const tieneFerriman = ferriman.some(v => v !== null);
 
     // Conteo de signos por registro

@@ -36,7 +36,11 @@ class AuditoriaResponsablesTest extends TestCase
         $this->get(route('admin.auditoria.actividad',['paciente'=>$p->getKey()]))->assertOk()->assertInertia(fn(Assert $page)=>$page
             ->where('pacienteSeleccionada.id_paciente',$p->getKey())
             ->where('pacienteSeleccionada.nombre_completo','Ana Prueba Auditoría')
-            ->where('actividades.data.0.causer.name','Admin Auditor')->has('actividades.data.0.properties'));
+            ->where('actividades.data.0.causer.name','Admin Auditor')
+            ->where('actividades.data.0.evento_legible','Información actualizada')
+            ->where('actividades.data.0.cambios_legibles.0.campo','Teléfono')
+            ->where('actividades.data.0.cambios_legibles.0.antes','70000000')
+            ->where('actividades.data.0.cambios_legibles.0.despues','71111111'));
     }
 
     public function test_historial_filtra_eventos_del_expediente_seleccionado(): void
@@ -78,13 +82,13 @@ class AuditoriaResponsablesTest extends TestCase
 
         Activity::query()->create([
             'log_name'=>'pacientes',
-            'description'=>'created',
-            'event'=>'created',
+            'description'=>'Se registró el expediente de la paciente.',
+            'event'=>'crear_paciente',
             'subject_type'=>Paciente::class,
             'subject_id'=>$paciente->getKey(),
             'causer_type'=>null,
             'causer_id'=>null,
-            'properties'=>collect(),
+            'properties'=>collect(['attributes' => ['estado' => 'activo']]),
         ]);
 
         $this->get(route('admin.auditoria.actividad',['buscar'=>'Ana Prueba']))
@@ -93,6 +97,7 @@ class AuditoriaResponsablesTest extends TestCase
                 ->where('actividades.data.0.causer',null)
                 ->where('actividades.data.0.persona_relacionada.name','Ana Prueba Auditoría')
                 ->where('actividades.data.0.persona_relacionada.roles.0.nombre','paciente')
+                ->where('actividades.data.0.evento_legible','Expediente registrado')
                 ->where('actividades.data.0.created_at_bolivia',fn($fecha)=>is_string($fecha)&&str_ends_with($fecha,'-04:00')));
     }
 

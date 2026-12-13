@@ -11,7 +11,7 @@ class EstadoActualizacionRecomendacionNutricionalService
 {
     private const SECCIONES = [
         'paciente' => 'datos personales relevantes',
-        'diagnostico_pmos' => 'diagnóstico de PMOS',
+        'diagnostico_pmos' => 'diagnóstico de SOMP',
         'diagnostico_resistencia_insulina' => 'diagnóstico de resistencia a la insulina',
         'evaluacion_nutricional' => 'evaluación nutricional',
         'habitos_alimentarios' => 'hábitos alimentarios',

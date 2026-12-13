@@ -17,7 +17,7 @@ interface Props {
     segmentoClave: string;
     segmentoEtiqueta: string;
     opciones: Opcion[];
-    acento?: 'green' | 'blue' | 'purple';
+    acento?: 'green' | 'blue' | 'orange' | 'purple';
 }
 
 const estilos = {
@@ -30,6 +30,11 @@ const estilos = {
         boton: 'bg-info text-white hover:bg-info/90',
         suave: 'border-info/25 bg-info/[.06] text-info',
         foco: 'focus:border-info/55 focus:ring-info/10',
+    },
+    orange: {
+        boton: 'bg-brand-orange text-white hover:bg-brand-orange/90',
+        suave: 'border-brand-orange/25 bg-brand-orange/[.06] text-brand-orange',
+        foco: 'focus:border-brand-orange/55 focus:ring-brand-orange/10',
     },
     purple: {
         boton: 'bg-category-dairy text-white hover:bg-category-dairy/90',

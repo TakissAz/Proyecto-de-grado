@@ -21,8 +21,8 @@ class ReglaNutricionalRequest extends FormRequest
         return [
             'codigo' => ['required', 'string', 'max:30', 'regex:/^[A-Z0-9-]+$/', Rule::unique('reglas_nutricionales', 'codigo')->ignore($regla?->getKey(), 'id_regla_nutricional')],
             'nombre' => ['required', 'string', 'max:150'],
-            'tipo_regla' => ['required', Rule::in(['ajuste_calorico', 'distribucion_macros', 'limite_calorico', 'orientacion_clinica'])],
-            'condicion_campo' => ['required', Rule::in(['objetivo_principal', 'peso', 'talla', 'edad', 'nivel_actividad', 'calorias_objetivo', 'imc', 'diagnostico_pmos_confirmado', 'resistencia_insulina_confirmada', 'grado_resistencia', 'riesgo_metabolico_pmos'])],
+            'tipo_regla' => ['required', Rule::in(['ajuste_calorico', 'distribucion_macros', 'limite_calorico', 'orientacion_clinica', 'seguimiento_nutricional'])],
+            'condicion_campo' => ['required', Rule::in(['objetivo_principal', 'peso', 'talla', 'edad', 'nivel_actividad', 'calorias_objetivo', 'imc', 'diagnostico_pmos_confirmado', 'resistencia_insulina_confirmada', 'grado_resistencia', 'riesgo_metabolico_pmos', 'riesgo_diabetes', 'riesgo_cardiometabolico', 'seguimiento_diario_calorias_porcentaje', 'seguimiento_diario_proteinas_porcentaje', 'seguimiento_diario_carbohidratos_porcentaje', 'seguimiento_diario_grasas_porcentaje', 'seguimiento_diario_fibra_porcentaje', 'seguimiento_semanal_calorias_porcentaje', 'seguimiento_semanal_proteinas_porcentaje', 'seguimiento_semanal_carbohidratos_porcentaje', 'seguimiento_semanal_grasas_porcentaje', 'seguimiento_semanal_fibra_porcentaje'])],
             'condicion_operador' => ['required', Rule::in(['default', '=', '!=', '>', '>=', '<', '<=', 'in', 'not_in'])],
             'condicion_valor' => ['nullable', 'string', 'max:500'],
             'prioridad' => ['required', 'integer', 'min:1', 'max:999'],
@@ -35,6 +35,8 @@ class ReglaNutricionalRequest extends FormRequest
             'fibra_diaria' => ['nullable', 'numeric', 'between:0,100'],
             'calorias_minimas' => ['nullable', 'numeric', 'between:800,3000'],
             'observacion_resultado' => ['nullable', 'string', 'max:500'],
+            'conclusion_resultado' => ['nullable', 'string', 'max:500'],
+            'recomendacion_resultado' => ['nullable', 'string', 'max:500'],
         ];
     }
 
@@ -45,7 +47,7 @@ class ReglaNutricionalRequest extends FormRequest
                 $validator->errors()->add('condicion_valor', 'Indica el valor que debe cumplir la condición.');
             }
 
-            $camposResultado = ['ajuste_calorico', 'porcentaje_proteinas', 'porcentaje_carbohidratos', 'porcentaje_grasas', 'fibra_diaria', 'calorias_minimas', 'observacion_resultado'];
+            $camposResultado = ['ajuste_calorico', 'porcentaje_proteinas', 'porcentaje_carbohidratos', 'porcentaje_grasas', 'fibra_diaria', 'calorias_minimas', 'observacion_resultado', 'conclusion_resultado', 'recomendacion_resultado'];
             if (collect($camposResultado)->every(fn (string $campo) => blank($this->input($campo)))) {
                 $validator->errors()->add('resultado', 'La regla debe producir al menos un resultado nutricional.');
             }

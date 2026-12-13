@@ -47,6 +47,18 @@ class SeguimientoPacienteNutricionistaTest extends TestCase
         $this->assertNull($resumen['seguimiento_comidas'][0]['comidas'][0]['comentario_paciente']);
     }
 
+    public function test_no_muestra_cien_por_ciento_hasta_registrar_las_cuatro_comidas_planificadas(): void
+    {
+        [$paciente, $plan, $comidas] = $this->escenario();
+        $this->seguimiento($paciente, $plan, $comidas['desayuno'], 'completada');
+        $this->seguimiento($paciente, $plan, $comidas['almuerzo'], 'completada');
+
+        $resumen = $this->servicio()->obtenerResumen($paciente);
+
+        $this->assertSame(50.0, $resumen['resumen_adherencia']['porcentaje_adherencia']);
+        $this->assertSame(2, $resumen['resumen_adherencia']['pendientes']);
+    }
+
     public function test_expone_comentarios_aceptacion_y_preparaciones_a_evitar(): void
     {
         [$paciente, $plan, $comidas] = $this->escenario();

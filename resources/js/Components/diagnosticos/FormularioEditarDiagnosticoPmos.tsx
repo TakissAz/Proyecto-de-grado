@@ -1,6 +1,6 @@
 import axios, { AxiosError } from 'axios';
 import { LoaderCircle, Save, X, Stethoscope } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import clsx from 'clsx';
 import { Boton } from '@/Components/ui/boton';
 import { Badge } from '@/Components/ui/badge';
@@ -10,8 +10,11 @@ interface Props { abierto: boolean; diagnostico: DiagnosticoPmosData; evaluacion
 type Errores = Record<string, string[]>;
 
 export default function FormularioEditarDiagnosticoPmos({ abierto, diagnostico, evaluacion, onCerrar, onSuccess }: Props) {
+    const propuestaCompatible = evaluacion.diagnostico_sugerido === 'compatible_pmos';
+    const cumpleRotterdam = Number(diagnostico.total_criterios_rotterdam) >= 2;
+    const pendienteDiferenciales = cumpleRotterdam && !diagnostico.diagnosticos_diferenciales_descartados;
     const [datos, setDatos] = useState(() => ({
-        diagnostico_confirmado: diagnostico.diagnostico_confirmado,
+        diagnostico_confirmado: propuestaCompatible || diagnostico.diagnostico_confirmado,
         fenotipo_pmos: normalizarFenotipo(diagnostico.fenotipo_pmos),
         severidad_clinica: diagnostico.severidad_clinica ?? '',
         riesgo_metabolico: diagnostico.riesgo_metabolico ?? '',
@@ -23,6 +26,15 @@ export default function FormularioEditarDiagnosticoPmos({ abierto, diagnostico, 
     const [procesando, setProcesando] = useState(false);
     const [errores, setErrores] = useState<Errores>({});
     const [mensaje, setMensaje] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (!abierto) return;
+        setDatos((actual) => ({
+            ...actual,
+            diagnostico_confirmado: propuestaCompatible || diagnostico.diagnostico_confirmado,
+            fenotipo_pmos: propuestaCompatible && evaluacion.fenotipo_sugerido ? normalizarFenotipo(evaluacion.fenotipo_sugerido) : actual.fenotipo_pmos,
+        }));
+    }, [abierto, propuestaCompatible, evaluacion.fenotipo_sugerido]);
 
     if (!abierto) return null;
 
@@ -53,7 +65,7 @@ export default function FormularioEditarDiagnosticoPmos({ abierto, diagnostico, 
                             <Stethoscope size={18} strokeWidth={1.8} />
                         </div>
                         <div>
-                            <h2 className="text-[16px] font-bold text-ink dark:text-ink-dark">Ajustar propuesta clínica PMOS</h2>
+                            <h2 className="text-[16px] font-bold text-ink dark:text-ink-dark">Ajustar propuesta clínica SOMP</h2>
                             <p className="text-[11px] text-ink-muted dark:text-ink-muted-dark">Corrección profesional basada en el criterio del endocrinólogo</p>
                         </div>
                     </div>
@@ -74,16 +86,26 @@ export default function FormularioEditarDiagnosticoPmos({ abierto, diagnostico, 
                         </div>
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                             <Criterio label="Alteración ovulatoria" cumple={diagnostico.cumple_alteracion_ovulatoria} />
-                            <Criterio label="Hiperandrogenismo clínico" cumple={diagnostico.cumple_hiperandrogenismo_clinico} />
-                            <Criterio label="Hiperandrogenismo bioquímico" cumple={diagnostico.cumple_hiperandrogenismo_bioquimico} />
+                            <Criterio label="Hiperandrogenismo (un criterio Rotterdam)" cumple={diagnostico.cumple_hiperandrogenismo} />
                             <Criterio label="Morfología ovárica" cumple={diagnostico.cumple_morfologia_ovarica} />
                             <Criterio label="Diferenciales descartados" cumple={diagnostico.diagnosticos_diferenciales_descartados} />
                         </div>
+                        <p className="text-[10px] text-ink-muted dark:text-ink-muted-dark">Fuentes de hiperandrogenismo: clínico {diagnostico.cumple_hiperandrogenismo_clinico ? 'registrado' : 'sin hallazgo'} · bioquímico {diagnostico.cumple_hiperandrogenismo_bioquimico ? 'registrado' : 'sin hallazgo'}. Ambas evidencias forman un solo criterio Rotterdam.</p>
                         <div className="flex flex-wrap gap-1.5 pt-1">
                             <Badge color="green">Rotterdam: {diagnostico.total_criterios_rotterdam}/3</Badge>
-                            <Badge color="gray">Fenotipo sugerido: {evaluacion.fenotipo_sugerido ?? 'N/D'}</Badge>
+                            <Badge color={propuestaCompatible ? 'green' : 'gray'}>{pendienteDiferenciales ? 'Fenotipo provisional' : 'Fenotipo sugerido'}: {evaluacion.fenotipo_sugerido ?? 'N/D'}</Badge>
                             {diagnostico.confianza_experta != null && <Badge color="green">Confianza: {Math.round(Number(diagnostico.confianza_experta) * 100)}%</Badge>}
                         </div>
+                    </div>
+
+                    <div className={clsx('rounded-xl border px-4 py-3 text-[11px]', propuestaCompatible ? 'border-brand-green/25 bg-brand-green/[0.05] text-brand-green-dark dark:bg-brand-green/[0.07] dark:text-brand-green' : 'border-brand-orange/25 bg-brand-orange/[0.05] text-brand-orange')}>
+                        {propuestaCompatible
+                            ? 'El sistema experto propone confirmar SOMP: reúne criterios de Rotterdam y tiene los diferenciales descartados.'
+                            : pendienteDiferenciales && datos.diagnostico_confirmado
+                                ? `Se cumplen ${diagnostico.total_criterios_rotterdam} de 3 criterios y el endocrinólogo dejó la confirmación profesional marcada. El descarte diferencial continúa pendiente y debe quedar documentado en la conclusión clínica.`
+                            : pendienteDiferenciales
+                                ? `Sí cumple ${diagnostico.total_criterios_rotterdam} de 3 criterios de Rotterdam. El fenotipo ${evaluacion.fenotipo_sugerido ?? 'sugerido'} es provisional; no hace falta un tercer criterio. Solo falta registrar que los diagnósticos diferenciales fueron descartados para confirmar SOMP.`
+                                : 'El sistema no confirma SOMP todavía: deben existir al menos 2 criterios de Rotterdam y todos los diagnósticos diferenciales deben estar descartados.'}
                     </div>
 
                     {/* Checkbox confirmación */}
@@ -91,8 +113,8 @@ export default function FormularioEditarDiagnosticoPmos({ abierto, diagnostico, 
                         <input type="checkbox" checked={datos.diagnostico_confirmado} onChange={(e) => setDatos({ ...datos, diagnostico_confirmado: e.target.checked })}
                             className="mt-0.5 h-4 w-4 shrink-0 rounded border-surface-border text-brand-green focus:ring-brand-green/30 dark:border-surface-border-dark" />
                         <div>
-                            <p className="text-[12.5px] font-semibold text-ink dark:text-ink-dark">Diagnóstico PMOS confirmado</p>
-                            <p className="text-[10.5px] text-ink-muted dark:text-ink-muted-dark">Marque si el diagnóstico es definitivo</p>
+                            <p className="text-[12.5px] font-semibold text-ink dark:text-ink-dark">Diagnóstico SOMP confirmado</p>
+                            <p className="text-[10.5px] text-ink-muted dark:text-ink-muted-dark">{propuestaCompatible ? 'Marcado automáticamente con la evidencia clínica actual.' : pendienteDiferenciales ? 'Puedes confirmar con decisión profesional; el sistema conservará la alerta de descarte diferencial pendiente.' : 'La confirmación profesional queda registrada junto con la evidencia disponible.'}</p>
                         </div>
                     </label>
 

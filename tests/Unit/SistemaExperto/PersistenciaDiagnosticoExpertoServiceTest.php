@@ -26,7 +26,7 @@ class PersistenciaDiagnosticoExpertoServiceTest extends TestCase
 
         $this->assertTrue($diagnostico->generado_por_motor_experto);
         $this->assertSame(['criterio' => true], $diagnostico->hechos_utilizados);
-        $this->assertSame(['PMOS-ROTTERDAM-CONFIRMADO'], $diagnostico->reglas_activadas);
+        $this->assertSame(['SOMP-ROTTERDAM-CONFIRMADO'], $diagnostico->reglas_activadas);
         $this->assertSame(['Validar resultado'], $diagnostico->recomendaciones_expertas);
         $this->assertSame('pmos-rotterdam-v1', $diagnostico->version_motor_experto);
         $this->assertSame('pendiente', $diagnostico->estado_validacion_experta);
@@ -42,7 +42,7 @@ class PersistenciaDiagnosticoExpertoServiceTest extends TestCase
         $this->assertTrue($diagnostico->diagnostico_confirmado);
         $this->assertSame('A', $diagnostico->fenotipo_pmos);
         $this->assertSame(3, $diagnostico->total_criterios_rotterdam);
-        $this->assertSame('Compatible con PMOS fenotipo A', $diagnostico->conclusion_medica);
+        $this->assertSame('Compatible con SOMP fenotipo A', $diagnostico->conclusion_medica);
     }
 
     public function test_guardar_pmos_asigna_fenotipo_no_clasificado_cuando_el_motor_no_lo_devuelve(): void
@@ -152,12 +152,12 @@ class PersistenciaDiagnosticoExpertoServiceTest extends TestCase
                 'diagnostico_confirmado' => true,
                 'fenotipo_pmos' => 'A',
                 'total_criterios_rotterdam' => 3,
-                'conclusion' => 'Compatible con PMOS fenotipo A',
+                'conclusion' => 'Compatible con SOMP fenotipo A',
             ],
             'trazabilidad' => [
                 'generado_por_motor_experto' => true,
                 'hechos_utilizados' => ['criterio' => true],
-                'reglas_activadas' => ['PMOS-ROTTERDAM-CONFIRMADO'],
+                'reglas_activadas' => ['SOMP-ROTTERDAM-CONFIRMADO'],
                 'explicacion_experta' => ['Cumple Rotterdam'],
                 'recomendaciones_expertas' => ['Validar resultado'],
                 'confianza_experta' => 0.95,

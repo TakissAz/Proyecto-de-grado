@@ -38,7 +38,7 @@ class ProbarPersistenciaSistemaExpertoCommand extends Command
         $diagnostico = DiagnosticoPmos::query()->first();
 
         if ($diagnostico === null) {
-            $this->warn('PMOS: no existe un diagnóstico para realizar la prueba.');
+            $this->warn('SOMP: no existe un diagnóstico para realizar la prueba.');
             return;
         }
 
@@ -52,7 +52,7 @@ class ProbarPersistenciaSistemaExpertoCommand extends Command
         $diagnostico = $persistencia->guardarPmos($diagnostico, $respuesta);
 
         $this->line(sprintf(
-            'PMOS id=%s, confirmado=%s, fenotipo=%s, confianza=%s, validación=%s',
+            'SOMP id=%s, confirmado=%s, fenotipo=%s, confianza=%s, validación=%s',
             $diagnostico->getKey(),
             $this->booleano($diagnostico->diagnostico_confirmado),
             $diagnostico->fenotipo_pmos ?? 'N/A',

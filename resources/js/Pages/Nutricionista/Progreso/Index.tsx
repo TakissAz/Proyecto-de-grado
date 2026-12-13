@@ -3,8 +3,8 @@ import { Head, Link } from '@inertiajs/react';
 import {
     AlertTriangle, CalendarDays, CheckCircle2,
     ClipboardCheck, Search, TrendingUp, Utensils,
-    Users, ArrowUpRight, Clock3, Filter, Download,
-    Eye, ChevronLeft, ChevronRight,
+    Users, ArrowUpRight, Clock3, Download,
+    Eye, ChevronLeft, ChevronRight, BarChart3, PieChart, ListChecks,
 } from 'lucide-react';
 import { useState } from 'react';
 import clsx from 'clsx';
@@ -32,6 +32,7 @@ interface Props {
     resumen: { pacientes_con_plan: number; al_dia: number; en_progreso: number; requieren_atencion: number; adherencia_promedio: number; planes_por_vencer: number; planes_vencidos: number };
     pacientes: PacienteProgreso[];
 }
+type FiltroGrafica = { grupo: 'adherencia' | 'estado' | 'comidas'; clave: string; etiqueta: string } | null;
 
 const n = (v: number) => v.toLocaleString('es-BO', { maximumFractionDigits: 1 });
 
@@ -44,19 +45,42 @@ const ESTADOS: Record<string, { label: string; dot: string; badge: string }> = {
 
 export default function Index({ resumen, pacientes }: Props) {
     const [busqueda, setBusqueda] = useState('');
-    const [filtro, setFiltro] = useState('');
+    const [filtroGrafica, setFiltroGrafica] = useState<FiltroGrafica>(null);
     const [pagina, setPagina] = useState(1);
     const porPagina = 6;
 
+    const coincideGrafica = (p: PacienteProgreso) => {
+        if (!filtroGrafica) return true;
+        if (filtroGrafica.grupo === 'estado') return p.estado_seguimiento === filtroGrafica.clave;
+        if (filtroGrafica.grupo === 'adherencia') return matchNivelAdherencia(p, filtroGrafica.clave);
+        return matchTipoComida(p, filtroGrafica.clave);
+    };
     const visibles = pacientes.filter(p =>
-        (!filtro || p.estado_seguimiento === filtro) &&
+        coincideGrafica(p) &&
         (`${p.paciente.nombre} ${p.paciente.ci ?? ''}`).toLowerCase().includes(busqueda.toLowerCase()),
     );
     const ultimaPagina = Math.max(1, Math.ceil(visibles.length / porPagina));
     const paginaActual = Math.min(pagina, ultimaPagina);
     const pacientesPagina = visibles.slice((paginaActual - 1) * porPagina, paginaActual * porPagina);
     const actualizarBusqueda = (valor: string) => { setBusqueda(valor); setPagina(1); };
-    const actualizarFiltro = (valor: string) => { setFiltro(valor); setPagina(1); };
+    const seleccionarGrafica = (grupo: NonNullable<FiltroGrafica>['grupo'], clave: string, etiqueta: string) => {
+        setFiltroGrafica(actual => actual?.grupo === grupo && actual.clave === clave ? null : { grupo, clave, etiqueta });
+        setPagina(1);
+    };
+    const nivelesAdherencia = [
+        { clave: 'alta', etiqueta: 'Alta', detalle: '85–100%', color: '#27AE60', cantidad: pacientes.filter(p => matchNivelAdherencia(p, 'alta')).length },
+        { clave: 'media', etiqueta: 'Media', detalle: '50–84%', color: '#E59A18', cantidad: pacientes.filter(p => matchNivelAdherencia(p, 'media')).length },
+        { clave: 'baja', etiqueta: 'Baja', detalle: '1–49%', color: '#D85C50', cantidad: pacientes.filter(p => matchNivelAdherencia(p, 'baja')).length },
+        { clave: 'sin_registros', etiqueta: 'Sin registros', detalle: 'Sin comidas registradas', color: '#94A3B8', cantidad: pacientes.filter(p => matchNivelAdherencia(p, 'sin_registros')).length },
+    ];
+    const estadosSeguimiento = Object.entries(ESTADOS).map(([clave, estado]) => ({ clave, etiqueta: estado.label, color: clave === 'al_dia' ? '#27AE60' : clave === 'en_progreso' ? '#169BD5' : clave === 'requiere_atencion' ? '#E59A18' : '#94A3B8', cantidad: pacientes.filter(p => p.estado_seguimiento === clave).length }));
+    const comidasSemana = [
+        { clave: 'completadas', etiqueta: 'Completadas', color: '#27AE60', cantidad: pacientes.reduce((total, p) => total + p.semana.completadas, 0) },
+        { clave: 'parciales', etiqueta: 'Parciales', color: '#E59A18', cantidad: pacientes.reduce((total, p) => total + p.semana.parciales, 0) },
+        { clave: 'reemplazadas', etiqueta: 'Reemplazadas', color: '#169BD5', cantidad: pacientes.reduce((total, p) => total + p.semana.reemplazadas, 0) },
+        { clave: 'no_realizadas', etiqueta: 'No realizadas', color: '#D85C50', cantidad: pacientes.reduce((total, p) => total + p.semana.no_realizadas, 0) },
+        { clave: 'pendientes', etiqueta: 'Pendientes', color: '#94A3B8', cantidad: pacientes.reduce((total, p) => total + p.semana.pendientes, 0) },
+    ];
 
     return (
         <AuthenticatedLayout title="Progreso de pacientes">
@@ -87,6 +111,12 @@ export default function Index({ resumen, pacientes }: Props) {
                     <Metrica icon={ClipboardCheck} label="Adherencia promedio" valor={`${n(resumen.adherencia_promedio)}%`} color="green" />
                 </section>
 
+                <section className="grid gap-4 xl:grid-cols-3">
+                    <GraficoBarras titulo="Adherencia semanal" subtitulo="Selecciona un nivel para ver sus pacientes" icono={BarChart3} datos={nivelesAdherencia} total={pacientes.length} seleccion={filtroGrafica?.grupo === 'adherencia' ? filtroGrafica.clave : null} onSeleccionar={dato => seleccionarGrafica('adherencia', dato.clave, 'Adherencia ' + dato.etiqueta.toLowerCase())} />
+                    <GraficoEstadoInteractivo datos={estadosSeguimiento} total={pacientes.length} seleccion={filtroGrafica?.grupo === 'estado' ? filtroGrafica.clave : null} onSeleccionar={dato => seleccionarGrafica('estado', dato.clave, dato.etiqueta)} />
+                    <GraficoBarras titulo="Registro de comidas" subtitulo="Selecciona un resultado para ver sus pacientes" icono={ListChecks} datos={comidasSemana} total={comidasSemana.reduce((total, item) => total + item.cantidad, 0)} seleccion={filtroGrafica?.grupo === 'comidas' ? filtroGrafica.clave : null} onSeleccionar={dato => seleccionarGrafica('comidas', dato.clave, 'Comidas ' + dato.etiqueta.toLowerCase())} />
+                </section>
+
                 {/* ══ TABLA / LISTA ═══════════════════════════════════ */}
                 <section className="card-elevated overflow-hidden">
                     {/* Toolbar */}
@@ -106,22 +136,9 @@ export default function Index({ resumen, pacientes }: Props) {
                                     className="h-9 rounded-xl border border-surface-border bg-black/[.015] py-2 pl-8 pr-3 text-[11px] text-ink outline-none transition focus:border-brand-green/40 focus:ring-1 focus:ring-brand-green/10 dark:border-surface-border-dark dark:bg-white/[.02] dark:text-ink-dark"
                                 />
                             </label>
-                            {/* Filtro estado */}
-                            <div className="relative flex items-center">
-                                <Filter size={11} className="absolute left-3 text-ink-muted/50 dark:text-ink-muted-dark/50 pointer-events-none" />
-                                <select
-                                    value={filtro}
-                                    onChange={e => actualizarFiltro(e.target.value)}
-                                    className="h-9 rounded-xl border border-surface-border bg-black/[.015] pl-8 pr-3 text-[11px] text-ink outline-none transition focus:border-brand-green/40 dark:border-surface-border-dark dark:bg-white/[.02] dark:text-ink-dark appearance-none"
-                                >
-                                    <option value="">Todos los estados</option>
-                                    {Object.entries(ESTADOS).map(([v, e]) => (
-                                        <option key={v} value={v}>{e.label}</option>
-                                    ))}
-                                </select>
-                            </div>
                         </div>
                     </div>
+                    {filtroGrafica && <div className="flex flex-wrap items-center gap-2 border-b border-brand-green/15 bg-brand-green/[.035] px-5 py-2.5"><BarChart3 size={13} className="text-brand-green-dark dark:text-brand-green" /><span className="text-[9.5px] font-semibold text-ink-muted dark:text-ink-muted-dark">Filtro de gráfica:</span><span className="rounded-full bg-brand-green/10 px-2.5 py-1 text-[9px] font-bold text-brand-green-dark dark:text-brand-green">{filtroGrafica.etiqueta}</span><button type="button" onClick={() => { setFiltroGrafica(null); setPagina(1); }} className="ml-auto text-[9.5px] font-bold text-ink-muted hover:text-brand-green-dark dark:hover:text-brand-green">Quitar filtro</button></div>}
 
                     {/* Cards */}
                     <div className="p-5">
@@ -255,4 +272,63 @@ function MiniStat({ valor, label, alerta = false }: { valor: number | string; la
             <p className="mt-1 text-[8px] font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-muted-dark">{label}</p>
         </div>
     );
+}
+
+type SerieGrafico = { clave: string; etiqueta: string; detalle?: string; color: string; cantidad: number };
+
+function matchNivelAdherencia(paciente: PacienteProgreso, nivel: string): boolean {
+    if (nivel === 'sin_registros') return paciente.semana.registradas === 0;
+    if (nivel === 'alta') return paciente.semana.registradas > 0 && paciente.adherencia_semanal >= 85;
+    if (nivel === 'media') return paciente.semana.registradas > 0 && paciente.adherencia_semanal >= 50 && paciente.adherencia_semanal < 85;
+    return paciente.semana.registradas > 0 && paciente.adherencia_semanal > 0 && paciente.adherencia_semanal < 50;
+}
+
+function matchTipoComida(paciente: PacienteProgreso, tipo: string): boolean {
+    switch (tipo) {
+        case 'completadas': return paciente.semana.completadas > 0;
+        case 'parciales': return paciente.semana.parciales > 0;
+        case 'reemplazadas': return paciente.semana.reemplazadas > 0;
+        case 'no_realizadas': return paciente.semana.no_realizadas > 0;
+        case 'pendientes': return paciente.semana.pendientes > 0;
+        default: return false;
+    }
+}
+
+function EncabezadoGrafico({ titulo, subtitulo, icono: Icon }: { titulo: string; subtitulo: string; icono: typeof Users }) {
+    return <div className="flex items-start gap-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-green/10 text-brand-green-dark dark:text-brand-green"><Icon size={17} strokeWidth={1.8} /></span><div><h2 className="text-[12.5px] font-bold text-ink dark:text-ink-dark">{titulo}</h2><p className="mt-0.5 text-[9.5px] leading-relaxed text-ink-muted dark:text-ink-muted-dark">{subtitulo}</p></div></div>;
+}
+
+function GraficoBarras({ titulo, subtitulo, icono, datos, total, seleccion, onSeleccionar }: { titulo: string; subtitulo: string; icono: typeof Users; datos: SerieGrafico[]; total: number; seleccion: string | null; onSeleccionar: (dato: SerieGrafico) => void }) {
+    const base = Math.max(total, 1);
+    return <section className="card-elevated p-5"><EncabezadoGrafico titulo={titulo} subtitulo={subtitulo} icono={icono} /><div className="mt-5 space-y-3.5">{datos.map(dato => {
+        const porcentaje = (dato.cantidad / base) * 100;
+        const activo = seleccion === dato.clave;
+        return <div key={dato.clave} role="button" tabIndex={0} aria-pressed={activo} onClick={() => onSeleccionar(dato)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') onSeleccionar(dato); }} className={clsx('cursor-pointer rounded-lg p-1.5 transition-colors', activo ? 'bg-brand-green/[.08]' : 'hover:bg-black/[.025] dark:hover:bg-white/[.03]')}><div className="mb-1.5 flex items-center justify-between gap-2"><div className="min-w-0"><span className="text-[10px] font-semibold text-ink dark:text-ink-dark">{dato.etiqueta}</span>{dato.detalle && <span className="ml-1.5 text-[8.5px] text-ink-muted">{dato.detalle}</span>}</div><span className="shrink-0 text-[10px] font-bold text-ink dark:text-ink-dark">{dato.cantidad} <span className="font-medium text-ink-muted">· {n(porcentaje)}%</span></span></div><div className="h-2 overflow-hidden rounded-full bg-black/[.06] dark:bg-white/[.07]"><div className="h-full min-w-[2px] rounded-full" style={{ width: porcentaje + '%', backgroundColor: dato.color }} /></div><span className="mt-1.5 block text-right text-[8.5px] font-bold text-brand-green-dark dark:text-brand-green">{activo ? 'Mostrando pacientes' : 'Ver pacientes'}</span></div>;
+    })}</div><p className="mt-4 border-t border-surface-border pt-3 text-[9px] text-ink-muted dark:border-surface-border-dark">Base visual: {total} {titulo === 'Registro de comidas' ? 'comidas planificadas' : 'pacientes con plan vigente'}.</p></section>;
+}
+
+function GraficoEstadoInteractivo({ datos, total, seleccion, onSeleccionar }: { datos: SerieGrafico[]; total: number; seleccion: string | null; onSeleccionar: (dato: SerieGrafico) => void }) {
+    const base = Math.max(total, 1);
+    const circunferencia = 2 * Math.PI * 42;
+    let avance = 0;
+    const segmentos = datos.map(dato => {
+        const largo = (dato.cantidad / base) * circunferencia;
+        const segmento = { ...dato, largo, inicio: avance };
+        avance += largo;
+        return segmento;
+    });
+    return <section className="card-elevated p-5"><EncabezadoGrafico titulo="Estado del seguimiento" subtitulo="Selecciona un estado para ver sus pacientes" icono={PieChart} /><div className="mt-4 flex items-center gap-4"><svg viewBox="0 0 112 112" className="h-28 w-28 shrink-0" role="img" aria-label="Distribución del estado del seguimiento"><circle cx="56" cy="56" r="42" fill="none" stroke="currentColor" strokeWidth="12" className="text-black/[.06] dark:text-white/[.07]" />{segmentos.map(segmento => segmento.cantidad > 0 && <circle key={segmento.clave} cx="56" cy="56" r="42" fill="none" stroke={segmento.color} strokeWidth="12" strokeDasharray={Math.max(segmento.largo - 1.5, 0) + ' ' + circunferencia} strokeDashoffset={-segmento.inicio} transform="rotate(-90 56 56)" />)}<text x="56" y="53" textAnchor="middle" className="fill-ink text-[20px] font-bold dark:fill-ink-dark">{total}</text><text x="56" y="68" textAnchor="middle" className="fill-ink-muted text-[8px]">pacientes</text></svg><div className="min-w-0 flex-1 space-y-1">{datos.map(dato => <button key={dato.clave} type="button" onClick={() => onSeleccionar(dato)} aria-pressed={seleccion === dato.clave} className={clsx('flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-[9.5px] transition-colors', seleccion === dato.clave ? 'bg-brand-green/[.08]' : 'hover:bg-black/[.025] dark:hover:bg-white/[.03]')}><span className="flex min-w-0 items-center gap-1.5 text-ink-muted dark:text-ink-muted-dark"><i className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: dato.color }} />{dato.etiqueta}</span><b className="shrink-0 text-ink dark:text-ink-dark">{dato.cantidad}</b></button>)}</div></div><p className="mt-3 border-t border-surface-border pt-3 text-[9px] text-ink-muted dark:border-surface-border-dark">“Sin registros” requiere verificación antes de interpretarse como baja adherencia.</p></section>;
+}
+
+function GraficoDistribucion({ titulo, subtitulo, icono, datos, total, seleccion, onSeleccionar }: { titulo: string; subtitulo: string; icono: typeof Users; datos: SerieGrafico[]; total: number; seleccion: string | null; onSeleccionar: (dato: SerieGrafico) => void }) {
+    const base = Math.max(total, 1);
+    const circunferencia = 2 * Math.PI * 42;
+    let avance = 0;
+    const segmentos = datos.map(dato => {
+        const largo = (dato.cantidad / base) * circunferencia;
+        const segmento = { ...dato, largo, inicio: avance };
+        avance += largo;
+        return segmento;
+    });
+    return <section className="card-elevated p-5"><EncabezadoGrafico titulo={titulo} subtitulo={subtitulo} icono={icono} /><div className="mt-4 flex items-center gap-4"><svg viewBox="0 0 112 112" className="h-28 w-28 shrink-0" role="img" aria-label={'Distribución de ' + titulo}><circle cx="56" cy="56" r="42" fill="none" stroke="currentColor" strokeWidth="12" className="text-black/[.06] dark:text-white/[.07]" />{segmentos.map(segmento => segmento.cantidad > 0 && <circle key={segmento.etiqueta} cx="56" cy="56" r="42" fill="none" stroke={segmento.color} strokeWidth="12" strokeDasharray={Math.max(segmento.largo - 1.5, 0) + ' ' + circunferencia} strokeDashoffset={-segmento.inicio} transform="rotate(-90 56 56)" />)}<text x="56" y="53" textAnchor="middle" className="fill-ink text-[20px] font-bold dark:fill-ink-dark">{total}</text><text x="56" y="68" textAnchor="middle" className="fill-ink-muted text-[8px]">pacientes</text></svg><div className="min-w-0 flex-1 space-y-2">{datos.map(dato => <div key={dato.etiqueta} className="flex items-center justify-between gap-2 text-[9.5px]"><span className="flex min-w-0 items-center gap-1.5 text-ink-muted dark:text-ink-muted-dark"><i className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: dato.color }} />{dato.etiqueta}</span><b className="shrink-0 text-ink dark:text-ink-dark">{dato.cantidad}</b></div>)}</div></div><p className="mt-3 border-t border-surface-border pt-3 text-[9px] text-ink-muted dark:border-surface-border-dark">“Sin registros” requiere verificación antes de interpretarse como baja adherencia.</p></section>;
 }

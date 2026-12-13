@@ -1,1 +1,1 @@
-"""Microservicio experto PMOS/RI."""
+"""Microservicio experto SOMP/RI."""

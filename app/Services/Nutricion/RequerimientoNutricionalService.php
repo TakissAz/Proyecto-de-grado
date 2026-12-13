@@ -58,6 +58,8 @@ class RequerimientoNutricionalService
             'diagnostico_pmos_confirmado' => $pmosConfirmado,
             'resistencia_insulina_confirmada' => $ri !== null,
             'grado_resistencia' => $ri?->grado_resistencia,
+            'riesgo_diabetes' => $ri?->riesgo_diabetes,
+            'riesgo_cardiometabolico' => $ri?->riesgo_cardiometabolico,
             'riesgo_metabolico_pmos' => $paciente->diagnosticosPmos()
                 ->where('diagnostico_confirmado', true)
                 ->latest('id_diagnostico_pmos')

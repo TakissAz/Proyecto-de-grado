@@ -15,7 +15,7 @@ decision_model = {
         {
             "id": "criterio-pmos",
             "type": "expressionNode",
-            "name": "Criterio PMOS",
+            "name": "Criterio SOMP",
             "position": {"x": 200, "y": 0},
             "content": {
                 "expressions": [

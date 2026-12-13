@@ -13,20 +13,20 @@ class ResumenPacientesPruebaCommand extends Command
 {
     protected $signature = 'pacientes:resumen-prueba';
 
-    protected $description = 'Muestra un resumen de los ocho pacientes PMOS de prueba sin modificar datos';
+    protected $description = 'Muestra un resumen de los ocho pacientes SOMP de prueba sin modificar datos';
 
     public function handle(): int
     {
         $usuarios = User::query()
             ->where('email', 'like', 'paciente.%@pmos.test')
-            ->whereHas('paciente', fn ($query) => $query->where('ci', 'like', 'PRUEBA-PMOS-%'))
+            ->whereHas('paciente', fn ($query) => $query->where('ci', 'like', 'PRUEBA-SOMP-%'))
             ->with('paciente')
             ->orderBy('email')
             ->get();
 
         $this->info('Pacientes de prueba: '.$usuarios->count());
         $this->table(
-            ['ID', 'Email', 'PMOS', 'RI', 'Alergias', 'Rechazados', 'Requerimiento'],
+            ['ID', 'Email', 'SOMP', 'RI', 'Alergias', 'Rechazados', 'Requerimiento'],
             $usuarios->map(function (User $usuario): array {
                 $paciente = $usuario->paciente;
                 $restriccion = RestriccionAlimentaria::query()

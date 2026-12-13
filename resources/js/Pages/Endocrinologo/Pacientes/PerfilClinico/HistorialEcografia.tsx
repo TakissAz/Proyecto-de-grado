@@ -143,7 +143,7 @@ export default function HistorialEcografia({ paciente, registros }: Props) {
                                     <select value={morfologia} onChange={(e) => { setMorfologia(e.target.value); setPagina(1); }}
                                         className="w-full rounded-lg border border-surface-border bg-[#FAF9F6] px-3 py-2 text-[12px] text-ink outline-none focus:border-brand-green/50 dark:border-surface-border-dark dark:bg-[#20232B] dark:text-ink-dark">
                                         <option value="">Todas</option>
-                                        <option value="compatible">Compatible PMOS</option>
+                                        <option value="compatible">Compatible SOMP</option>
                                         <option value="normal">Sin criterios</option>
                                     </select>
                                 </div>
@@ -177,7 +177,7 @@ export default function HistorialEcografia({ paciente, registros }: Props) {
                         {/* ═══ TARJETAS RESUMEN ═══ */}
                         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                             <TarjetaResumen
-                                label="Compatibilidad PMOS"
+                                label="Compatibilidad SOMP"
                                 valor={`${porcCompatible}%`}
                                 subtexto={`${compatibles} de ${registrosFiltrados.length} ecografías`}
                                 icono={<Activity size={14} strokeWidth={1.8} />}
@@ -294,7 +294,7 @@ function TarjetaResumen({ label, valor, subtexto, icono, color }: { label: strin
 /* ═══ Card de ecografía mejorada ═══ */
 function EcografiaCard({ registro: r, numero, expandido, onToggle }: { registro: EcografiaRegistro; numero: number; expandido: boolean; onToggle: () => void }) {
     const hallazgos = [
-        r.morfologia_compatible_pmos && 'Compatible PMOS',
+        r.morfologia_compatible_pmos && 'Compatible SOMP',
         r.distribucion_periferica && 'Distribución periférica',
         r.volumen_ovario_derecho != null && r.volumen_ovario_derecho >= 10 && 'Vol. OD elevado',
         r.volumen_ovario_izquierdo != null && r.volumen_ovario_izquierdo >= 10 && 'Vol. OI elevado',
@@ -326,7 +326,7 @@ function EcografiaCard({ registro: r, numero, expandido, onToggle }: { registro:
                     {/* Mini barras rápidas */}
                     <MiniBarras volOD={r.volumen_ovario_derecho} volOI={r.volumen_ovario_izquierdo} />
                     <Badge color={r.morfologia_compatible_pmos ? 'orange' : 'green'}>
-                        {r.morfologia_compatible_pmos ? 'PMOS' : 'Normal'}
+                        {r.morfologia_compatible_pmos ? 'SOMP' : 'Normal'}
                     </Badge>
                 </div>
             </button>
@@ -354,7 +354,7 @@ function EcografiaCard({ registro: r, numero, expandido, onToggle }: { registro:
                     {hallazgos.length > 0 && (
                         <div className="flex flex-wrap gap-1.5">
                             {hallazgos.map((h) => (
-                                <Badge key={h} color={h.includes('PMOS') ? 'orange' : h.includes('≥') || h.includes('elevado') ? 'red' : 'orange'}>{h}</Badge>
+                                <Badge key={h} color={h.includes('SOMP') ? 'orange' : h.includes('≥') || h.includes('elevado') ? 'red' : 'orange'}>{h}</Badge>
                             ))}
                         </div>
                     )}
@@ -413,7 +413,7 @@ function BarraComparativa({ volOD, volOI, folOD, folOI }: { volOD?: number | nul
                             <BarraItem label="OD" valor={volOD} max={maxVol} umbral={10} color="bg-brand-orange" colorNormal="bg-brand-green" />
                             <BarraItem label="OI" valor={volOI} max={maxVol} umbral={10} color="bg-category-dairy" colorNormal="bg-category-dairy/60" />
                         </div>
-                        <p className="text-[8px] text-ink-muted/50 dark:text-ink-muted-dark/50 mt-1">Línea en 10 mL (criterio PMOS)</p>
+                        <p className="text-[8px] text-ink-muted/50 dark:text-ink-muted-dark/50 mt-1">Línea en 10 mL (criterio SOMP)</p>
                     </div>
                 )}
                 {tieneFol && (
@@ -476,8 +476,8 @@ function ComparativaOvarios({ registros }: { registros: EcografiaRegistro[] }) {
                 </p>
                 <div className="flex items-center gap-2">
                     <span className="text-[10px] text-ink-muted dark:text-ink-muted-dark">{ultimo.fecha_ecografia}</span>
-                    {ultimo.morfologia_compatible_pmos && <Badge color="orange">Compatible PMOS</Badge>}
-                    {!ultimo.morfologia_compatible_pmos && <Badge color="green">Sin criterios PMOS</Badge>}
+                    {ultimo.morfologia_compatible_pmos && <Badge color="orange">Compatible SOMP</Badge>}
+                    {!ultimo.morfologia_compatible_pmos && <Badge color="green">Sin criterios SOMP</Badge>}
                 </div>
             </div>
 
@@ -602,9 +602,9 @@ function GraficoEvolucionEcografia({ registros }: { registros: EcografiaRegistro
                 )}
             </div>
 
-            {/* Timeline PMOS */}
+            {/* Timeline SOMP */}
             <div className="mt-5 pt-4 border-t border-surface-border dark:border-surface-border-dark">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted dark:text-ink-muted-dark mb-2.5">Timeline morfología PMOS</p>
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted dark:text-ink-muted-dark mb-2.5">Timeline morfología SOMP</p>
                 <div className="flex items-center gap-1">
                     {ordenados.map((r, i) => (
                         <div key={i} className="flex flex-col items-center gap-1 flex-1">

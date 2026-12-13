@@ -18,6 +18,7 @@ interface ActivityRow {
     log_name?: string | null;
     description: string;
     event?: string | null;
+    evento_legible?: string | null;
     created_at?: string | null;
     created_at_bolivia?: string | null;
     causer?: ActivityUser | null;
@@ -94,7 +95,7 @@ export default function Actividad({ actividades, filtros, responsables, paciente
                     <div className="flex flex-wrap gap-2"><a href={route('admin.reportes.actividad-pacientes.pdf', { buscar, paciente, responsable })} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-lg border border-surface-border bg-surface-card px-3 py-2 text-[11px] font-semibold text-ink hover:border-brand-green/40 dark:border-surface-border-dark dark:bg-surface-card-dark dark:text-ink-dark"><FileDown size={14} /> Reporte</a><BotonLink href={route('admin.auditoria.pacientes')} variante="outline" tamano="md"><ArrowLeft size={14} strokeWidth={1.8} /> Volver a pacientes</BotonLink></div>
                 </div>
 
-                {pacienteSeleccionada && <section className="card-elevated border-brand-green/20 p-4"><div className="flex flex-wrap items-center gap-4"><div className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-green/10 text-brand-green"><UserRound size={20}/></div><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-bold">Historial de {pacienteSeleccionada.nombre_completo}</h3><span className="rounded-md bg-brand-green/10 px-2 py-1 text-[9px] font-bold capitalize text-brand-green">{pacienteSeleccionada.estado}</span></div><p className="mt-1 text-[10px] text-ink-muted">CI {pacienteSeleccionada.ci} · {pacienteSeleccionada.email||'Sin correo'} · Expediente #{pacienteSeleccionada.id_paciente}</p></div><div className="flex items-start gap-2 rounded-lg border border-surface-border bg-black/[0.015] px-3 py-2 dark:border-surface-border-dark dark:bg-white/[0.02]"><CalendarClock size={14} className="mt-0.5 text-brand-green"/><div className="space-y-0.5"><FechaBolivia valor={pacienteSeleccionada.created_at} etiqueta="Creado" compacta/><FechaBolivia valor={pacienteSeleccionada.updated_at} etiqueta="Último cambio" compacta/><p className="text-[8.5px] font-semibold uppercase tracking-wide text-ink-muted/70">Hora de Bolivia · UTC−4</p></div></div></div></section>}
+                {pacienteSeleccionada && <section className="card-elevated border-brand-green/20 p-4"><div className="flex flex-wrap items-center gap-4"><div className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-green/10 text-brand-green"><UserRound size={20}/></div><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-bold">Historial de {pacienteSeleccionada.nombre_completo}</h3><span className="rounded-md bg-brand-green/10 px-2 py-1 text-[9px] font-bold capitalize text-brand-green">{pacienteSeleccionada.estado}</span></div><p className="mt-1 text-[10px] text-ink-muted">CI {pacienteSeleccionada.ci} · {pacienteSeleccionada.email||'Sin correo'} · Expediente #{pacienteSeleccionada.id_paciente}</p></div><div className="flex items-start gap-2 rounded-lg border border-surface-border bg-black/[0.015] px-3 py-2 dark:border-surface-border-dark dark:bg-white/[0.02]"><CalendarClock size={14} className="mt-0.5 text-brand-green"/><div className="space-y-0.5"><FechaBolivia valor={pacienteSeleccionada.created_at} etiqueta="Creado" compacta/><FechaBolivia valor={pacienteSeleccionada.updated_at} etiqueta="Último cambio" compacta/></div></div></div></section>}
 
                 {/* Filtros */}
                 <form className="card-elevated p-4" onSubmit={(e) => { e.preventDefault(); applyFilters(1); }}>
@@ -142,7 +143,7 @@ export default function Actividad({ actividades, filtros, responsables, paciente
                         <table className="w-full text-left">
                             <thead>
                                 <tr className="border-b border-surface-border text-[10px] font-semibold uppercase tracking-wider text-ink-muted dark:border-surface-border-dark dark:text-ink-muted-dark">
-                                    <th className="px-4 py-3">Fecha y hora (Bolivia)</th>
+                                    <th className="px-4 py-3">Fecha y hora</th>
                                     <th className="px-4 py-3">Evento</th>
                                     <th className="px-4 py-3">Descripción</th>
                                     <th className="px-4 py-3">Responsable / persona</th>
@@ -156,7 +157,7 @@ export default function Actividad({ actividades, filtros, responsables, paciente
                                 ) : filas.map((a) => (
                                     <tr key={a.id} className="transition-colors hover:bg-black/[0.015] dark:hover:bg-white/[0.02]">
                                         <td className="px-4 py-3"><FechaBolivia valor={a.created_at_bolivia ?? a.created_at}/></td>
-                                        <td className="px-4 py-3"><Badge color="gray">{a.event ?? '—'}</Badge></td>
+                                        <td className="px-4 py-3"><Badge color="gray">{a.evento_legible ?? a.event ?? '—'}</Badge></td>
                                         <td className="px-4 py-3 text-[12px] text-ink dark:text-ink-dark">{a.description}</td>
                                         <td className="px-4 py-3"><PersonaActividad actividad={a}/></td>
                                         <td className="px-4 py-3 text-[11px] text-ink-muted dark:text-ink-muted-dark"><p className="font-semibold text-ink dark:text-ink-dark">{a.persona_relacionada?.name ?? a.subject_type?.split('\\').pop() ?? 'Registro'}</p><p className="mt-0.5 text-[9px]">Paciente · Expediente #{a.subject_id ?? '—'}</p></td>
@@ -203,10 +204,7 @@ function FechaBolivia({ valor, etiqueta, compacta = false }:{valor?:string|null;
 
     return <div className="min-w-[132px]">
         <p className="text-[11px] font-semibold capitalize text-ink dark:text-ink-dark">{fecha.dia}</p>
-        <div className="mt-0.5 flex items-center gap-1.5">
-            <span className="text-[10px] text-ink-muted dark:text-ink-muted-dark">{fecha.hora}</span>
-            <span className="rounded bg-brand-green/10 px-1.5 py-0.5 text-[7.5px] font-bold uppercase tracking-wide text-brand-green">BOT</span>
-        </div>
+        <span className="mt-0.5 block text-[10px] text-ink-muted dark:text-ink-muted-dark">{fecha.hora}</span>
     </div>;
 }
 
@@ -249,7 +247,7 @@ function formatearFechaBolivia(valor?:string|null):{dia:string;hora:string}|null
 function Cambios({cambios,properties}:{cambios?:ActivityRow['cambios_legibles'];properties?:ActivityRow['properties']}) {
  if(cambios?.length)return <div className="space-y-1">{cambios.map(({campo,antes,despues})=><p key={campo} className="text-[9px] text-ink-muted"><b className="text-ink dark:text-ink-dark">{campo}:</b> {antes?`${antes} → `:''}{despues??'Sin cambio'}</p>)}</div>;
  const nuevo=properties?.attributes??{}; const anterior=properties?.old??{}; const campos=Array.from(new Set([...Object.keys(anterior),...Object.keys(nuevo)])).filter(k=>!['updated_at','created_at'].includes(k));
- if(!campos.length){const extras=properties?Object.entries(properties).filter(([k])=>!['attributes','old'].includes(k)):[];return extras.length?<div className="space-y-1">{extras.slice(0,4).map(([k,v])=><p key={k} className="text-[9px]"><b>{k.replaceAll('_',' ')}:</b> {formatear(v)}</p>)}</div>:<span className="text-[10px] text-ink-muted">Sin cambios de campos</span>}
+ if(!campos.length){const extras=properties?Object.entries(properties).filter(([k])=>!['attributes','old'].includes(k)):[];return extras.length?<div className="space-y-1">{extras.slice(0,4).map(([k,v])=><p key={k} className="text-[9px]"><b>{k.replaceAll('_',' ')}:</b> {formatear(v)}</p>)}</div>:<span className="text-[10px] text-ink-muted">Acción registrada sin datos modificados</span>}
  return <div className="space-y-1">{campos.slice(0,5).map(k=><p key={k} className="text-[9px] text-ink-muted"><b className="text-ink dark:text-ink-dark">{k.replaceAll('_',' ')}:</b> {k in anterior?`${formatear(anterior[k])} → `:''}{formatear(nuevo[k])}</p>)}{campos.length>5&&<p className="text-[9px] font-semibold text-brand-green">+{campos.length-5} cambios más</p>}</div>;
 }
 function formatear(v:unknown):string { if(v===null||v===undefined||v==='')return 'vacío'; if(typeof v==='boolean')return v?'Sí':'No'; if(typeof v==='object')return JSON.stringify(v); return String(v); }

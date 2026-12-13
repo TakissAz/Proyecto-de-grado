@@ -5,23 +5,30 @@ import clsx from 'clsx';
 import { Boton } from '@/Components/ui/boton';
 
 export interface SeguimientoComida {
-    estado_cumplimiento: string; registro_tardio: boolean | null; porcentaje_consumido: number | null; nivel_agrado: string | null; desea_repetir: boolean | null; nivel_saciedad: string | null; nivel_hambre_posterior: string | null; ansiedad_posterior: boolean | null; presento_molestia: boolean | null; tipo_molestia: string | null; intensidad_molestia: string | null; dificultad_preparacion: string | null; consiguio_ingredientes: boolean | null; motivo_no_cumplimiento: string | null; comida_reemplazo: string | null; motivo_reemplazo: string | null; comentario_paciente: string | null; sugerencia_paciente: string | null; observacion_para_siguiente_plan: string | null; updated_at: string | null
+    estado_cumplimiento: string; registro_tardio: boolean | null; porcentaje_consumido: number | null; nivel_agrado: string | null; desea_repetir: boolean | null; nivel_saciedad: string | null; nivel_hambre_posterior: string | null; ansiedad_posterior: boolean | null; presento_molestia: boolean | null; tipo_molestia: string | null; intensidad_molestia: string | null; dificultad_preparacion: string | null; consiguio_ingredientes: boolean | null; ingredientes_no_conseguidos: Array<{ id_alimento: number; nombre?: string; motivo?: string | null }>; motivo_no_cumplimiento: string | null; comida_reemplazo: string | null; motivo_reemplazo: string | null; comentario_paciente: string | null; sugerencia_paciente: string | null; observacion_para_siguiente_plan: string | null; updated_at: string | null
 }
 
-interface Props { abierto: boolean; cerrar: () => void; comidaId: number; nombre: string; seguimiento: SeguimientoComida; puedeEnviar?: boolean; mensajeHorario?: string; registroTardio?: boolean; onSuccess: (seguimiento: SeguimientoComida) => void }
+interface IngredienteComida { id_alimento: number; nombre: string }
+interface Props { abierto: boolean; cerrar: () => void; comidaId: number; nombre: string; ingredientes: IngredienteComida[]; seguimiento: SeguimientoComida; puedeEnviar?: boolean; mensajeHorario?: string; registroTardio?: boolean; onSuccess: (seguimiento: SeguimientoComida) => void }
 const errorDe = (e: unknown) => { const d = (e as AxiosError<{ message?: string; errors?: Record<string, string[]> }>).response?.data; return Object.values(d?.errors ?? {})[0]?.[0] ?? d?.message ?? 'No se pudo guardar el seguimiento.'; };
 
 const selectClass = 'w-full rounded-xl border border-surface-border bg-[#FAF9F6] px-4 py-3 text-[13px] text-ink outline-none transition focus:border-brand-green/50 focus:bg-white focus:ring-2 focus:ring-brand-green/10 dark:border-surface-border-dark dark:bg-[#20232B] dark:text-ink-dark dark:focus:bg-[#242832] appearance-none';
 const textareaClass = 'w-full rounded-xl border border-surface-border bg-[#FAF9F6] px-4 py-3 text-[13px] text-ink outline-none transition focus:border-brand-green/50 focus:bg-white focus:ring-2 focus:ring-brand-green/10 resize-none min-h-[80px] dark:border-surface-border-dark dark:bg-[#20232B] dark:text-ink-dark dark:focus:bg-[#242832]';
 const labelClass = 'text-[11px] font-semibold text-ink dark:text-ink-dark mb-1.5 block';
+const normalizarDificultadPreparacion = (valor: string | null): string | null => {
+    if (!valor) return null;
+    return ({ baja: 'facil', 'fácil': 'facil', media: 'media', alta: 'dificil', 'difícil': 'dificil', facil: 'facil', dificil: 'dificil' } as Record<string, string>)[valor.trim().toLowerCase()] ?? null;
+};
 const prepararFormulario = (seguimiento: SeguimientoComida): SeguimientoComida => ({
     ...seguimiento,
+    ingredientes_no_conseguidos: seguimiento.ingredientes_no_conseguidos ?? [],
+    dificultad_preparacion: normalizarDificultadPreparacion(seguimiento.dificultad_preparacion),
     // Un registro pendiente no es una elección de la paciente. Al abrir el modal,
     // la opción visible y el valor que se enviará deben coincidir.
     estado_cumplimiento: seguimiento.estado_cumplimiento === 'pendiente' ? 'completada' : seguimiento.estado_cumplimiento,
 });
 
-export default function ModalSeguimientoComida({ abierto, cerrar, comidaId, nombre, seguimiento, puedeEnviar = true, mensajeHorario, registroTardio = false, onSuccess }: Props) {
+export default function ModalSeguimientoComida({ abierto, cerrar, comidaId, nombre, ingredientes, seguimiento, puedeEnviar = true, mensajeHorario, registroTardio = false, onSuccess }: Props) {
     const [form, setForm] = useState<SeguimientoComida>(() => prepararFormulario(seguimiento));
     const [guardando, setGuardando] = useState(false);
     const [error, setError] = useState('');
@@ -36,6 +43,10 @@ export default function ModalSeguimientoComida({ abierto, cerrar, comidaId, nomb
             setError(mensajeHorario ?? 'El envío todavía no está habilitado para esta comida.');
             return;
         }
+        if ((form.consiguio_ingredientes === false || form.motivo_no_cumplimiento === 'no_tenia_ingredientes') && form.ingredientes_no_conseguidos.length === 0) {
+            setError('Selecciona los ingredientes que no conseguiste para que nutrición pueda revisarlos correctamente.');
+            return;
+        }
         setGuardando(true); setError('');
         try {
             const respuesta = await axios.post<{ data: SeguimientoComida }>(`/paciente/comidas-plan/${comidaId}/seguimiento`, { ...form, ansiedad_posterior: !!form.ansiedad_posterior, presento_molestia: !!form.presento_molestia }, { headers: { Accept: 'application/json' } });
@@ -44,6 +55,11 @@ export default function ModalSeguimientoComida({ abierto, cerrar, comidaId, nomb
         } catch (x) { setError(errorDe(x)); } finally { setGuardando(false); }
     };
     const noCumple = ['no_realizada', 'reemplazada'].includes(form.estado_cumplimiento);
+    const requiereDetalleIngredientes = form.consiguio_ingredientes === false || form.motivo_no_cumplimiento === 'no_tenia_ingredientes';
+    const alternarIngrediente = (ingrediente: IngredienteComida) => set('ingredientes_no_conseguidos', form.ingredientes_no_conseguidos.some(item => item.id_alimento === ingrediente.id_alimento)
+        ? form.ingredientes_no_conseguidos.filter(item => item.id_alimento !== ingrediente.id_alimento)
+        : [...form.ingredientes_no_conseguidos, { id_alimento: ingrediente.id_alimento, nombre: ingrediente.nombre, motivo: null }]);
+    const actualizarMotivoIngrediente = (idAlimento: number, motivo: string) => set('ingredientes_no_conseguidos', form.ingredientes_no_conseguidos.map(item => item.id_alimento === idAlimento ? { ...item, motivo: motivo || null } : item));
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 backdrop-blur-[3px] p-4">
@@ -203,7 +219,11 @@ export default function ModalSeguimientoComida({ abierto, cerrar, comidaId, nomb
                                 </select>
                             </Campo>
                             <Campo label="¿Conseguiste los ingredientes?">
-                                <select className={selectClass} value={form.consiguio_ingredientes === null ? '' : form.consiguio_ingredientes ? '1' : '0'} onChange={e => set('consiguio_ingredientes', e.target.value === '' ? null : e.target.value === '1')}>
+                                <select className={selectClass} value={form.consiguio_ingredientes === null ? '' : form.consiguio_ingredientes ? '1' : '0'} onChange={e => {
+                                    const valor = e.target.value === '' ? null : e.target.value === '1';
+                                    set('consiguio_ingredientes', valor);
+                                    if (valor !== false) set('ingredientes_no_conseguidos', []);
+                                }}>
                                     <option value="">Seleccionar</option>
                                     <option value="1">Sí, todos</option>
                                     <option value="0">No, algunos faltaron</option>
@@ -211,6 +231,50 @@ export default function ModalSeguimientoComida({ abierto, cerrar, comidaId, nomb
                             </Campo>
                         </div>
                     </div>
+
+                    {requiereDetalleIngredientes && (
+                        <div className="rounded-2xl border border-brand-orange/25 bg-brand-orange/[0.035] p-4 dark:bg-brand-orange/[0.06]">
+                            <div className="mb-3">
+                                <p className="text-[11px] font-bold text-brand-orange">Ingredientes que no conseguiste</p>
+                                <p className="mt-1 text-[11px] leading-relaxed text-ink-muted dark:text-ink-muted-dark">
+                                    Selecciona solo los que faltaron. Esta información ayudará a tu nutricionista a proponer un reemplazo preciso.
+                                </p>
+                            </div>
+                            {ingredientes.length > 0 ? (
+                                <div className="space-y-2">
+                                    {ingredientes.map(ingrediente => {
+                                        const seleccionado = form.ingredientes_no_conseguidos.find(item => item.id_alimento === ingrediente.id_alimento);
+                                        return (
+                                            <div key={ingrediente.id_alimento} className={clsx('rounded-xl border p-3 transition-colors', seleccionado ? 'border-brand-orange/35 bg-brand-orange/[0.07]' : 'border-surface-border/70 bg-surface-card dark:border-surface-border-dark dark:bg-surface-card-dark')}>
+                                                <label className="flex cursor-pointer items-center gap-2.5 text-[12px] font-semibold text-ink dark:text-ink-dark">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={Boolean(seleccionado)}
+                                                        onChange={() => alternarIngrediente(ingrediente)}
+                                                        className="h-4 w-4 rounded border-surface-border text-brand-orange focus:ring-brand-orange/30"
+                                                    />
+                                                    {ingrediente.nombre}
+                                                </label>
+                                                {seleccionado && (
+                                                    <input
+                                                        value={seleccionado.motivo ?? ''}
+                                                        maxLength={300}
+                                                        onChange={e => actualizarMotivoIngrediente(ingrediente.id_alimento, e.target.value)}
+                                                        placeholder="Motivo opcional: no había, precio, otra razón..."
+                                                        className="mt-2 w-full rounded-lg border border-surface-border bg-white px-3 py-2 text-[11px] text-ink outline-none transition focus:border-brand-orange/50 focus:ring-2 focus:ring-brand-orange/10 dark:border-surface-border-dark dark:bg-[#20232B] dark:text-ink-dark"
+                                                    />
+                                                )}
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            ) : (
+                                <p className="rounded-xl border border-brand-orange/20 bg-surface-card px-3 py-2.5 text-[11px] text-ink-muted dark:border-brand-orange/30 dark:bg-surface-card-dark dark:text-ink-muted-dark">
+                                    Esta comida no tiene ingredientes identificables para seleccionar. Coméntalo a tu nutricionista para que pueda revisarla.
+                                </p>
+                            )}
+                        </div>
+                    )}
 
                     {/* No cumplimiento */}
                     {noCumple && (

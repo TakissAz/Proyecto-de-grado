@@ -45,10 +45,10 @@ class ReporteDiagnosticoTest extends TestCase
             'tipo_hiperandrogenismo' => 'mixto', 'total_criterios_rotterdam' => 3,
             'cumple_alteracion_ovulatoria' => true, 'cumple_hiperandrogenismo' => true,
             'cumple_morfologia_ovarica' => true, 'diagnosticos_diferenciales_descartados' => true,
-            'conclusion_medica' => 'Compatible con PMOS fenotipo A',
+            'conclusion_medica' => 'Compatible con SOMP fenotipo A',
             'recomendaciones_medicas' => 'Seguimiento endocrinológico',
             'confianza_experta' => 0.95, 'version_motor_experto' => 'pmos-v1',
-            'reglas_activadas' => ['PMOS-ROTTERDAM-CONFIRMADO'],
+            'reglas_activadas' => ['SOMP-ROTTERDAM-CONFIRMADO'],
             'explicacion_experta' => '["Cumple tres criterios de Rotterdam"]',
             'estado_validacion_experta' => 'aprobado',
         ]);
@@ -144,9 +144,9 @@ class ReporteDiagnosticoTest extends TestCase
     public function test_informe_usa_datos_pmos_y_ri_cuando_existen(): void
     {
         $html = $this->renderizarVista();
-        $this->assertStringContainsString('Compatible con PMOS fenotipo A', $html);
+        $this->assertStringContainsString('Compatible con SOMP fenotipo A', $html);
         $this->assertStringContainsString('Compatible con resistencia a la insulina', $html);
-        $this->assertStringContainsString('PMOS-ROTTERDAM-CONFIRMADO', $html);
+        $this->assertStringContainsString('SOMP-ROTTERDAM-CONFIRMADO', $html);
         $this->assertStringContainsString('RI-GRADO-MODERADA', $html);
     }
 

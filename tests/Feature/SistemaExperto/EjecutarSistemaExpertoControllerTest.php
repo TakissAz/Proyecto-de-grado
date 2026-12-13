@@ -35,10 +35,10 @@ class EjecutarSistemaExpertoControllerTest extends TestCase
             'diagnostico_confirmado' => true,
             'fenotipo_pmos' => 'A',
             'total_criterios_rotterdam' => 3,
-            'conclusion_medica' => 'Compatible con PMOS fenotipo A',
+            'conclusion_medica' => 'Compatible con SOMP fenotipo A',
             'confianza_experta' => 0.95,
             'estado_validacion_experta' => 'pendiente',
-            'reglas_activadas' => ['PMOS-ROTTERDAM-CONFIRMADO'],
+            'reglas_activadas' => ['SOMP-ROTTERDAM-CONFIRMADO'],
             'explicacion_experta' => '["Cumple criterios"]',
         ]);
 
@@ -124,7 +124,7 @@ class EjecutarSistemaExpertoControllerTest extends TestCase
         $orquestador->shouldReceive('evaluarYPersistirPmos')
             ->once()
             ->andThrow(new RuntimeException(
-                'No se pudo completar la evaluación experta de PMOS.',
+                'No se pudo completar la evaluación experta de SOMP.',
                 0,
                 new ConnectionException('Microservicio no disponible')
             ));

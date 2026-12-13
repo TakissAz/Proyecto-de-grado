@@ -50,7 +50,7 @@ class PacienteDiagnosticoClinicoSeeder extends Seeder
             $this->asignarRolPaciente($usuarioPaciente);
 
             $paciente = Paciente::withTrashed()
-                ->whereIn('ci', [self::CI_PACIENTE, 'CLINICA-PMOS-001'])
+                ->whereIn('ci', [self::CI_PACIENTE, 'CLINICA-SOMP-001'])
                 ->first() ?? new Paciente();
             $paciente->forceFill([
                     'ci' => self::CI_PACIENTE,
@@ -83,7 +83,7 @@ class PacienteDiagnosticoClinicoSeeder extends Seeder
                     'motivo_consulta' => 'Ciclos menstruales irregulares, hirsutismo y dificultad para controlar el peso.',
                     'sospecha_pmos' => true,
                     'sospecha_resistencia_insulina' => true,
-                    'observaciones_generales' => 'Evaluación integral compatible con PMOS fenotipo A y riesgo metabólico elevado.',
+                    'observaciones_generales' => 'Evaluación integral compatible con SOMP fenotipo A y riesgo metabólico elevado.',
                     'estado' => 'abierta',
                 ]
             );
@@ -253,7 +253,7 @@ class PacienteDiagnosticoClinicoSeeder extends Seeder
                 'morfologia_compatible_pmos' => true,
                 'distribucion_periferica' => true,
                 'archivo_informe' => null,
-                'observaciones' => 'Morfología ovárica compatible con PMOS.',
+                'observaciones' => 'Morfología ovárica compatible con SOMP.',
                 'estado' => 'registrada',
                 'deleted_at' => null,
             ]);

@@ -15,7 +15,7 @@ class LimpiezaDatosObsoletosSeeder extends Seeder
 
         DB::transaction(function () use (&$retirados): void {
             Paciente::withTrashed()
-                ->where('ci', 'like', 'PRUEBA-PMOS-%')
+                ->where('ci', 'like', 'PRUEBA-SOMP-%')
                 ->get()
                 ->each(function (Paciente $paciente) use (&$retirados): void {
                     $usuario = User::withTrashed()->find($paciente->user_id);

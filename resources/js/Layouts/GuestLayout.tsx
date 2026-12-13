@@ -20,9 +20,9 @@ export default function Guest({ children }: PropsWithChildren) {
             <section className="relative flex min-h-screen items-center justify-center overflow-hidden px-5 py-10 sm:px-8 lg:px-12">
                 <div className="pointer-events-none absolute inset-0" aria-hidden="true"><div className="absolute -right-28 -top-28 size-80 rounded-full bg-brand-green/[.08] blur-3xl"/><div className="absolute -bottom-28 -left-20 size-72 rounded-full bg-brand-orange/[.055] blur-3xl"/></div>
                 <div className="relative z-10 w-full max-w-[440px]">
-                    <div className="mb-8 flex items-center gap-3 lg:hidden"><span className="grid size-11 place-items-center rounded-2xl bg-brand-green text-white shadow-lg shadow-brand-green/20"><ApplicationLogo className="size-6 fill-current"/></span><div><p className="font-black leading-none">Nutrigo</p><p className="mt-1 text-[10.5px] text-ink-muted dark:text-ink-muted-dark">Salud endocrina y nutrición integral</p></div></div>
+                    <div className="mb-8 flex items-center gap-3 lg:hidden"><span className="grid size-11 place-items-center rounded-2xl bg-brand-green text-white shadow-lg shadow-brand-green/20"><ApplicationLogo className="size-6 fill-current"/></span><div><p className="font-black leading-none">Almendra Nutrición</p><p className="mt-1 text-[10.5px] text-ink-muted dark:text-ink-muted-dark">Salud endocrina y nutrición integral</p></div></div>
                     <div className="rounded-[24px] border border-surface-border/80 bg-white p-6 shadow-[0_24px_70px_rgba(28,48,28,.08)] sm:p-8 dark:border-surface-border-dark dark:bg-surface-card-dark dark:shadow-black/20">{children}</div>
-                    <p className="mt-5 text-center text-[10px] text-ink-muted/70 dark:text-ink-muted-dark/70">© {new Date().getFullYear()} Nutrigo · Plataforma de atención integral</p>
+                    <p className="mt-5 text-center text-[10px] text-ink-muted/70 dark:text-ink-muted-dark/70">© {new Date().getFullYear()} Almendra Nutrición · Plataforma de atención integral</p>
                 </div>
             </section>
         </div>

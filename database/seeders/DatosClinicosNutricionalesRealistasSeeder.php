@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\ConsultaEndocrinologica;
 use App\Models\ConsultaNutricional;
+use App\Models\Cita;
 use App\Models\DiagnosticoPmos;
 use App\Models\DiagnosticoResistenciaInsulina;
 use App\Models\EvaluacionNutricional;
@@ -24,9 +25,9 @@ use Illuminate\Support\Str;
 
 class DatosClinicosNutricionalesRealistasSeeder extends Seeder
 {
-    public const TOTAL_PACIENTES = 70;
-    public const EMAIL_ENDOCRINOLOGIA = 'valeria.mendoza@nutrigo.bo';
-    public const EMAIL_NUTRICION = 'daniela.rojas@nutrigo.bo';
+    public const TOTAL_PACIENTES = 85;
+    public const EMAIL_ENDOCRINOLOGIA = 'endocrino@pmos.test';
+    public const EMAIL_NUTRICION = 'nutri@pmos.test';
 
     private const CI_BASE = 8308424;
 
@@ -37,13 +38,13 @@ class DatosClinicosNutricionalesRealistasSeeder extends Seeder
                 self::EMAIL_ENDOCRINOLOGIA,
                 'Dra. Valeria Mendoza',
                 'endocrinologo',
-                ['endocrinologia.datos@nutrigo.test'],
+                ['valeria.mendoza@nutrigo.bo', 'endocrinologia.datos@nutrigo.test'],
             );
             $nutricionista = $this->profesional(
                 self::EMAIL_NUTRICION,
                 'Lic. Daniela Rojas',
                 'nutricionista',
-                ['nutricion.datos@nutrigo.test'],
+                ['daniela.rojas@nutrigo.bo', 'nutricion.datos@nutrigo.test'],
             );
 
             foreach ($this->pacientes() as $indice => $datos) {
@@ -51,7 +52,7 @@ class DatosClinicosNutricionalesRealistasSeeder extends Seeder
             }
         });
 
-        $this->command?->info('Cohorte clínica: 70 expedientes completos con datos consistentes creados o actualizados.');
+        $this->command?->info('Cohorte clínica: 85 expedientes completos con datos consistentes creados o actualizados.');
     }
 
     /** @return array<int, string> */
@@ -65,33 +66,32 @@ class DatosClinicosNutricionalesRealistasSeeder extends Seeder
 
     public static function identificacionPaciente(int $numero): string
     {
-        return (string) (self::CI_BASE + (($numero - 1) * 137));
+        // CIs ficticios, numéricos y plausibles para Bolivia. No corresponden a personas reales.
+        return (string) (6130000 + (($numero - 1) * 7919));
     }
 
     private function crearExpediente(int $numero, array $d, User $endocrinologo, User $nutricionista): void
     {
-        $email = sprintf(
-            '%s.%02d@nutrigo.bo',
-            Str::of("{$d['nombres']}.{$d['paterno']}")->ascii()->lower()->replaceMatches('/[^a-z0-9]+/', '.')->trim('.'),
-            $numero,
-        );
+        $aliasCorreo = Str::of("{$d['nombres']}.{$d['paterno']}")->ascii()->lower()->replaceMatches('/[^a-z0-9]+/', '.')->trim('.');
+        $email = sprintf('%s%d@gmail.com', $aliasCorreo, $numero);
+        $correoAnteriorGmailTest = sprintf('%s.%02d@gmail.test', $aliasCorreo, $numero);
         $correoAnterior = sprintf('paciente.demo.%03d@nutrigo.test', $numero);
         $correoTemporal = sprintf(
-            '%s.%02d@gmail.test',
+            '%s.%02d@nutrigo.bo',
             Str::of("{$d['nombres']}.{$d['paterno']}")->ascii()->lower()->replaceMatches('/[^a-z0-9]+/', '.')->trim('.'),
             $numero,
         );
         $usuario = $this->profesional(
             $email,
-            "{$d['nombres']} {$d['paterno']}",
+            "{$d['nombres']} {$d['paterno']} {$d['materno']}",
             'paciente',
-            [$correoAnterior, $correoTemporal],
+            [$correoAnterior, $correoTemporal, $correoAnteriorGmailTest],
         );
 
         $ci = self::identificacionPaciente($numero);
         $paciente = Paciente::withTrashed()
             ->where('ci', $ci)
-            ->orWhere('ci', sprintf('DEMO-%06d', $numero))
+            ->orWhere('ci', self::identificacionNumericaAnterior($numero))
             ->orWhere('user_id', $usuario->id)
             ->firstOrNew();
         $paciente->forceFill([
@@ -127,7 +127,7 @@ class DatosClinicosNutricionalesRealistasSeeder extends Seeder
                 'diagnostico_confirmado' => $d['pmos'], 'diagnosticos_diferenciales_descartados' => true,
                 'severidad_clinica' => $d['pmos'] ? $d['severidad'] : 'no_clasificada',
                 'riesgo_metabolico' => $d['ri'] ? 'alto' : 'bajo',
-                'conclusion_medica' => $d['pmos'] ? 'Hallazgos compatibles con PMOS según criterios de Rotterdam.' : 'No reúne criterios diagnósticos para PMOS.',
+                'conclusion_medica' => $d['pmos'] ? 'Hallazgos compatibles con SOMP según criterios de Rotterdam.' : 'No reúne criterios diagnósticos para SOMP.',
                 'recomendaciones_medicas' => 'Mantener controles clínicos y metabólicos periódicos.',
                 'generado_por_motor_experto' => false, 'estado_validacion_experta' => 'aprobado',
                 'validado_por' => $endocrinologo->id, 'fecha_validacion' => $fecha, 'estado' => 'registrado',
@@ -152,6 +152,37 @@ class DatosClinicosNutricionalesRealistasSeeder extends Seeder
                 'validado_por' => $endocrinologo->id, 'fecha_validacion' => $fecha, 'estado' => 'registrado',
                 'deleted_at' => null]
         );
+
+        $estadosCita = ['atendida', 'programada', 'confirmada', 'cancelada', 'reprogramada'];
+        $estadoCita = $estadosCita[$numero % count($estadosCita)];
+        $fechaCita = match ($estadoCita) {
+            'atendida', 'cancelada', 'reprogramada' => Carbon::today('America/La_Paz')->subDays(1 + ($numero % 18)),
+            default => Carbon::today('America/La_Paz')->addDays(1 + ($numero % 14)),
+        };
+        $horaInicio = sprintf('%02d:00:00', 8 + ($numero % 9));
+        $horaFin = sprintf('%02d:00:00', 9 + ($numero % 9));
+        $citaEndocrino = Cita::withTrashed()->updateOrCreate(
+            [
+                'id_paciente' => $paciente->getKey(),
+                'id_profesional' => $endocrinologo->id,
+                'tipo_profesional' => 'endocrinologo',
+                'fecha_cita' => $fechaCita->toDateString(),
+                'hora_inicio' => $horaInicio,
+            ],
+            [
+                'hora_fin' => $horaFin,
+                'duracion_minutos' => 60,
+                'tipo_cita' => $estadoCita === 'atendida' ? 'control_endocrinologico' : 'seguimiento_metabolico',
+                'modalidad' => $numero % 4 === 0 ? 'virtual' : 'presencial',
+                'motivo' => $d['pmos'] || $d['ri'] ? 'Seguimiento de hallazgos endocrino-metabólicos.' : 'Control endocrinológico preventivo.',
+                'estado' => $estadoCita,
+                'observaciones' => $estadoCita === 'reprogramada' ? 'Reprogramada por disponibilidad de la paciente.' : null,
+                'motivo_cancelacion' => $estadoCita === 'cancelada' ? 'Paciente solicitó reprogramar su atención.' : null,
+                'registrada_por' => $endocrinologo->id,
+                'deleted_at' => null,
+            ]
+        );
+        if ($citaEndocrino->trashed()) $citaEndocrino->restore();
 
         $consultaNutri = ConsultaNutricional::withTrashed()->updateOrCreate(
             ['id_paciente' => $paciente->getKey(), 'fecha_consulta' => $fecha],
@@ -226,6 +257,11 @@ class DatosClinicosNutricionalesRealistasSeeder extends Seeder
         );
     }
 
+    private static function identificacionNumericaAnterior(int $numero): string
+    {
+        return (string) (self::CI_BASE + (($numero - 1) * 137));
+    }
+
     /** @param array<int, string> $correosAnteriores */
     private function profesional(string $email, string $nombre, string $rol, array $correosAnteriores = []): User
     {
@@ -254,7 +290,7 @@ class DatosClinicosNutricionalesRealistasSeeder extends Seeder
     {
         $nombres = ['María Fernanda','Valentina','Camila Andrea','Daniela','Gabriela','Alejandra','Carolina','Luciana','Natalia','Paola','Andrea','Fernanda','Sofía','Mariana'];
         $paternos = ['Mamani','Quispe','Flores','Condori','Vargas','Rojas','Mendoza','Gutiérrez','Choque','Fernández'];
-        $maternos = ['López','Rivera','Torrez','Castro','Romero','Salazar','Paredes'];
+        $maternos = ['López','Rivera','Torrez','Castro','Romero','Salazar','Paredes','Villarroel'];
         $ciudades = ['La Paz','El Alto','Cochabamba','Santa Cruz','Sucre','Oruro','Tarija'];
         $ocupaciones = ['Estudiante universitaria','Contadora','Docente','Ingeniera comercial','Diseñadora gráfica','Enfermera','Abogada','Emprendedora','Administradora','Arquitecta'];
         $preferencias = [

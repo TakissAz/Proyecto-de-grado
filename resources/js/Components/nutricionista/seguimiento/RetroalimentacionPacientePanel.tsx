@@ -1,4 +1,3 @@
-import { router } from '@inertiajs/react';
 import {
     CheckCheck,
     Clock3,
@@ -11,7 +10,7 @@ import {
     Sparkles,
     Lock,
 } from 'lucide-react';
-import { FormEvent, useEffect, useRef, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
 
@@ -53,12 +52,6 @@ const AYUDAS: Record<string, string> = {
     recordatorio: 'Recuerda una acción concreta a la paciente.',
 };
 
-const PRIORIDAD_COLOR: Record<string, string> = {
-    alta: 'bg-category-fruits/15 text-category-fruits border-category-fruits/25',
-    normal: 'bg-brand-orange/10 text-brand-orange border-brand-orange/25',
-    baja: 'bg-black/[0.05] text-ink-muted border-surface-border dark:bg-white/[0.05] dark:text-ink-muted-dark dark:border-surface-border-dark',
-};
-
 function fechaBO(f: string | null) {
     if (!f) return 'Sin fecha';
     return new Intl.DateTimeFormat('es-BO', {
@@ -79,27 +72,20 @@ function fechaCorta(f: string | null) {
 
 /* ── Burbuja de mensaje ──────────────────────────────────────── */
 function Burbuja({ item }: { item: RetroalimentacionHistorial }) {
-    const prioClass = PRIORIDAD_COLOR[item.prioridad] ?? PRIORIDAD_COLOR.baja;
     const esPaciente = item.rol_emisor === 'paciente';
 
     return (
-        <div className={clsx('flex items-end gap-2 group', esPaciente && 'flex-row-reverse')}>
+        <div className={clsx('flex items-end gap-2 group', !esPaciente && 'flex-row-reverse')}>
             {/* Avatar nutricionista */}
             <div className={clsx('shrink-0 flex h-7 w-7 items-center justify-center rounded-full', esPaciente ? 'bg-category-dairy/15 text-category-dairy' : 'bg-brand-green/20 text-brand-green-dark dark:bg-brand-green/15 dark:text-brand-green')}>
                 {esPaciente ? <MessageSquareText size={13} strokeWidth={2} /> : <Sparkles size={13} strokeWidth={2} />}
             </div>
 
-            <div className={clsx('flex-1 space-y-1', esPaciente && 'flex flex-col items-end')}>
-                {/* Chips tipo + prioridad */}
+            <div className={clsx('flex-1 space-y-1', !esPaciente && 'flex flex-col items-end')}>
+                {/* La prioridad se conserva internamente, sin mostrarse como ruido visual. */}
                 <div className="flex flex-wrap items-center gap-1">
                     <span className="text-[9px] font-semibold text-ink-muted dark:text-ink-muted-dark">
                         {esPaciente ? 'Paciente' : (item.profesional ?? 'Nutricionista')}
-                    </span>
-                    <span className={clsx(
-                        'inline-flex items-center rounded-full border px-1.5 py-0 text-[8.5px] font-bold',
-                        prioClass,
-                    )}>
-                        {item.prioridad}
                     </span>
                     <span className="rounded-full bg-black/[0.04] dark:bg-white/[0.05] px-1.5 py-0 text-[8.5px] text-ink-muted dark:text-ink-muted-dark">
                         {TIPOS[item.tipo_retroalimentacion] ?? item.tipo_retroalimentacion}
@@ -112,7 +98,7 @@ function Burbuja({ item }: { item: RetroalimentacionHistorial }) {
                 </div>
 
                 {/* Burbuja del mensaje */}
-                <div className={clsx('max-w-[85%] rounded-2xl px-3.5 py-2.5 shadow-sm', esPaciente ? 'rounded-br-sm bg-category-dairy/10 border border-category-dairy/20' : 'rounded-bl-sm bg-surface-card border border-surface-border dark:bg-surface-card-dark dark:border-surface-border-dark')}>
+                <div className={clsx('max-w-[85%] rounded-2xl px-3.5 py-2.5 shadow-sm', esPaciente ? 'rounded-bl-sm bg-category-dairy/10 border border-category-dairy/20' : 'rounded-br-sm bg-surface-card border border-surface-border dark:bg-surface-card-dark dark:border-surface-border-dark')}>
                     <p className="text-[12px] leading-relaxed text-ink dark:text-ink-dark whitespace-pre-wrap">
                         {item.mensaje}
                     </p>
@@ -146,13 +132,14 @@ function Burbuja({ item }: { item: RetroalimentacionHistorial }) {
 
 /* ── Panel de chat flotante ──────────────────────────────────── */
 function ChatPanel({
-    abierto, cerrar, pacienteId, planId, historial,
+    abierto, cerrar, pacienteId, planId, historial, actualizarHistorial,
 }: {
     abierto: boolean;
     cerrar: () => void;
     pacienteId: number;
     planId?: number | null;
     historial: RetroalimentacionHistorial[];
+    actualizarHistorial: () => Promise<void>;
 }) {
     const [tipo, setTipo] = useState('recomendacion_general');
     const [prioridad, setPrioridad] = useState('normal');
@@ -193,7 +180,7 @@ function ChatPanel({
             if (!r.ok) throw new Error(r.status === 422 ? 'Revisa los datos.' : d.message ?? 'No se pudo enviar.');
             setMensaje('');
             setExpandirOpciones(false);
-            router.reload({ only: ['retroalimentacionesPaciente'] });
+            await actualizarHistorial();
         } catch (x) {
             setError(x instanceof Error ? x.message : 'No se pudo enviar.');
         } finally {
@@ -259,7 +246,7 @@ function ChatPanel({
                     className="flex w-full items-center gap-1.5 px-4 py-2 text-[10px] font-semibold text-ink-muted dark:text-ink-muted-dark hover:bg-black/[0.02] dark:hover:bg-white/[0.02]"
                 >
                     <ChevronDown size={11} strokeWidth={2} className={clsx('transition-transform', expandirOpciones && 'rotate-180')} />
-                    {TIPOS[tipo]} · {prioridad} · {visible ? 'Visible' : 'Interna'}
+                    {TIPOS[tipo]} · {visible ? 'Visible' : 'Interna'}
                 </button>
 
                 {expandirOpciones && (
@@ -383,7 +370,41 @@ export default function RetroalimentacionPacientePanel({
     historial: RetroalimentacionHistorial[];
 }) {
     const [abierto, setAbierto] = useState(false);
-    const sinLeer = historial.filter(h => h.visible_para_paciente && !h.leido_por_paciente).length;
+    const [historialActual, setHistorialActual] = useState(historial);
+
+    useEffect(() => setHistorialActual(historial), [historial]);
+
+    const actualizarHistorial = useCallback(async () => {
+        try {
+            const respuesta = await fetch(`/nutricionista/pacientes/${pacienteId}/retroalimentaciones`, {
+                headers: { Accept: 'application/json' },
+                cache: 'no-store',
+            });
+            if (!respuesta.ok) return;
+
+            const datos = await respuesta.json() as { data?: RetroalimentacionHistorial[] };
+            if (Array.isArray(datos.data)) setHistorialActual(datos.data);
+        } catch {
+            // La conversación sigue disponible con los últimos mensajes cargados.
+        }
+    }, [pacienteId]);
+
+    useEffect(() => {
+        const sincronizarAlVolver = () => {
+            if (document.visibilityState === 'visible') void actualizarHistorial();
+        };
+
+        void actualizarHistorial();
+        const intervalo = window.setInterval(() => void actualizarHistorial(), 10000);
+        document.addEventListener('visibilitychange', sincronizarAlVolver);
+
+        return () => {
+            window.clearInterval(intervalo);
+            document.removeEventListener('visibilitychange', sincronizarAlVolver);
+        };
+    }, [actualizarHistorial]);
+
+    const sinLeer = historialActual.filter(h => h.visible_para_paciente && !h.leido_por_paciente).length;
 
     return typeof document !== 'undefined' ? createPortal(
         <div className="fixed bottom-6 right-6 z-[200] flex flex-col items-end gap-3">
@@ -393,7 +414,8 @@ export default function RetroalimentacionPacientePanel({
                 cerrar={() => setAbierto(false)}
                 pacienteId={pacienteId}
                 planId={planId}
-                historial={historial}
+                historial={historialActual}
+                actualizarHistorial={actualizarHistorial}
             />
 
             {/* Botón flotante */}

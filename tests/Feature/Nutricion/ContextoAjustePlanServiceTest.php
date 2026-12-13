@@ -43,10 +43,35 @@ class ContextoAjustePlanServiceTest extends TestCase
     public function test_detecta_ingredientes_no_conseguidos_y_receta_dificil(): void
     {
         [$paciente, $plan, , $comida, $alimento] = $this->escenario('almuerzo');
-        $this->seguimiento($paciente, $plan, $comida, ['consiguio_ingredientes' => false, 'motivo_no_cumplimiento' => 'no_tenia_ingredientes', 'dificultad_preparacion' => 'dificil']);
+        $this->seguimiento($paciente, $plan, $comida, [
+            'consiguio_ingredientes' => false,
+            'motivo_no_cumplimiento' => 'no_tenia_ingredientes',
+            'ingredientes_no_conseguidos' => [[
+                'id_alimento' => $alimento->getKey(),
+                'nombre' => $alimento->nombre,
+                'motivo' => 'No estaba disponible.',
+            ]],
+            'dificultad_preparacion' => 'dificil',
+        ]);
         $contexto = $this->contexto($paciente);
         $this->assertSame($alimento->nombre, $contexto['ingredientes_no_conseguidos'][0]['nombre']);
+        $this->assertSame('almuerzo', $contexto['ingredientes_no_conseguidos'][0]['comida']);
         $this->assertCount(1, $contexto['recetas_dificiles']); $this->assertNotEmpty($contexto['preparaciones_problematicas']);
+    }
+
+    public function test_registro_antiguo_sin_detalle_no_infiere_ingredientes(): void
+    {
+        [$paciente, $plan, , $comida] = $this->escenario('desayuno');
+        $this->seguimiento($paciente, $plan, $comida, [
+            'consiguio_ingredientes' => false,
+            'motivo_no_cumplimiento' => 'no_tenia_ingredientes',
+        ]);
+
+        $contexto = $this->contexto($paciente);
+
+        $this->assertSame([], $contexto['ingredientes_no_conseguidos']);
+        $this->assertCount(1, $contexto['ingredientes_no_conseguidos_sin_detalle']);
+        $this->assertSame('desayuno', $contexto['ingredientes_no_conseguidos_sin_detalle'][0]['comida']);
     }
 
     public function test_detecta_merienda_que_necesita_mayor_saciedad(): void

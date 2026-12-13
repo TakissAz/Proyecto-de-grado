@@ -58,7 +58,7 @@ class ReporteSeguimientoEvolucionPdfTest extends TestCase
 
         foreach (['Reporte de seguimiento y evolución nutricional', 'Paciente Reporte', 'Resumen ejecutivo',
             'Evolución antropométrica', 'Adherencia por plan', 'Cumplimiento por tipo de comida',
-            'Seguimiento de síntomas PMOS / RI', 'Recetas aceptadas', 'Recetas problemáticas o a revisar',
+            'Seguimiento de síntomas SOMP / RI', 'Recetas aceptadas', 'Recetas problemáticas o a revisar',
             'Problemas prácticos detectados', 'Retroalimentaciones recientes', 'Alertas automáticas',
             'Recomendaciones para el siguiente plan', 'Conclusión de seguimiento'] as $texto) {
             $this->assertStringContainsString($texto, $html);

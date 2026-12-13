@@ -8,6 +8,7 @@ use App\Models\PlanAlimentario;
 use App\Models\RetroalimentacionPaciente;
 use App\Models\SeguimientoComida;
 use App\Models\SeguimientoSintomaPaciente;
+use App\Services\Nutricion\PerfilNutricionalService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -16,6 +17,16 @@ use Illuminate\Validation\ValidationException;
 
 class RetroalimentacionPacienteController extends Controller
 {
+    /**
+     * Entrega el hilo actualizado sin recargar el perfil nutricional completo.
+     */
+    public function index(Paciente $paciente, PerfilNutricionalService $perfilNutricional): JsonResponse
+    {
+        return response()->json([
+            'data' => $perfilNutricional->historialRetroalimentaciones($paciente),
+        ]);
+    }
+
     public function store(Request $request, Paciente $paciente): JsonResponse
     {
         $datos = $request->validate([

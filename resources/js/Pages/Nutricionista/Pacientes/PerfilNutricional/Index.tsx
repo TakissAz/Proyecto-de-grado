@@ -1,12 +1,11 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { ArrowRight, Download, History, Info, Utensils, ClipboardList, Target, BrainCircuit, TrendingUp, CheckCircle2, Circle, ShieldAlert } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { ArrowRight, Download, History, Utensils, ClipboardList, Target, BrainCircuit, TrendingUp, CheckCircle2, Circle, ShieldAlert, AlertTriangle } from 'lucide-react';
+import { useState } from 'react';
 import clsx from 'clsx';
 import { Desplegable } from '@/Components/ui/desplegable';
 import EncabezadoPacienteNutricional from './Components/EncabezadoPacienteNutricional';
 import TarjetaResumenNutricional from './Components/TarjetaResumenNutricional';
-import TarjetaConsultaNutricional from './Components/TarjetaConsultaNutricional';
 import { TarjetaEvaluacion, ModalEvaluacion } from './Components/evaluacion';
 import { TarjetaHabitos, ModalHabitos } from './Components/habitos';
 import { TarjetaPreferencias, ModalPreferencias } from './Components/preferencias';
@@ -20,14 +19,11 @@ import ResumenAjustePlanCard from '@/Components/nutricionista/seguimiento/Resume
 import AnaliticaEvolucionPanel from '@/Components/nutricionista/analitica/AnaliticaEvolucionPanel';
 import AlertasNutricionistaPanel from '@/Components/nutricionista/alertas/AlertasNutricionistaPanel';
 import PrediccionRiesgoAdherenciaCard from '@/Components/nutricionista/prediccion/PrediccionRiesgoAdherenciaCard';
-import FormularioConsultaNutricional from './Components/FormularioConsultaNutricional';
 import DisponibilidadHorariaSemanal from '@/Components/horarios/DisponibilidadHorariaSemanal';
 import type { PerfilProps } from './tipos';
 import type { PageProps } from '@/types';
 
 type StepId = 'valoracion' | 'calculo' | 'planificacion' | 'adherencia';
-type Seccion = 'consulta' | null;
-
 const STEPS: { id: StepId; label: string; icono: typeof ClipboardList; desc: string }[] = [
     { id: 'valoracion', label: 'Valoración', icono: ClipboardList, desc: 'Evaluación, hábitos y preferencias' },
     { id: 'calculo', label: 'Cálculo', icono: Target, desc: 'Requerimiento y orientación nutricional' },
@@ -49,8 +45,6 @@ const diaSemanaDeInicio = (fecha: string | null | undefined): number => {
 };
 
 export default function Index(props: PerfilProps) {
-    const [modal, setModal] = useState<Seccion>(null);
-
     // Step activo persistido en la URL (?step=) para mantener la posición al refrescar
     const stepInicial = ((): StepId => {
         if (typeof window === 'undefined') return 'valoracion';
@@ -76,9 +70,7 @@ export default function Index(props: PerfilProps) {
     const [modalRest, setModalRest] = useState(false);
     const [modalRestCrear, setModalRestCrear] = useState(false);
     const flash = usePage<PageProps & { flash?: { error?: string } }>().props.flash;
-    const registros = [props.consulta, props.evaluacion, props.habitos, props.preferencias, props.restricciones];
-    const bloqueada = !props.consulta;
-    const comunes = { cerrar: () => setModal(null), pacienteId: props.paciente.id_paciente };
+    const registros = [props.evaluacion, props.habitos, props.preferencias, props.restricciones];
     const elegibleParaPlan = props.elegibilidadPlanificacion.elegible;
     const diaInicialDisponibilidad = diaSemanaDeInicio(props.planAlimentarioPrincipal?.fecha_inicio);
 
@@ -86,12 +78,6 @@ export default function Index(props: PerfilProps) {
     type AcordeonId = 'evaluacion' | 'habitos' | 'prefrest';
     const [acordeonAbierto, setAcordeonAbierto] = useState<AcordeonId | null>(null);
     const toggleAcordeon = (id: AcordeonId) => setAcordeonAbierto(prev => (prev === id ? null : id));
-
-    // Al entrar, si no hay consulta registrada, abre el modal de consulta
-    useEffect(() => {
-        if (!props.consulta) setModal('consulta');
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
 
     // ── Acordeón controlado para los demás steps (solo uno abierto, cerradas al entrar) ──
     const [acordeonCalculo, setAcordeonCalculo] = useState<string | null>(null);
@@ -111,13 +97,12 @@ export default function Index(props: PerfilProps) {
 
                 {/* Alertas flash */}
                 {flash?.error && <div className="rounded-xl bg-category-fruits/10 border border-category-fruits/20 px-4 py-2.5 text-[12px] font-medium text-category-fruits">{flash.error}</div>}
-                {bloqueada && <div className="rounded-xl bg-category-others/10 border border-category-others/20 px-4 py-2.5 text-[12px] font-medium text-category-others flex items-center gap-2"><Info size={15} /><span>Registra primero la consulta nutricional para habilitar las demás secciones.</span></div>}
 
                 {/* Resumen nutricional a lo ancho */}
                 <TarjetaResumenNutricional evaluacion={props.evaluacion} completadas={registros.filter(Boolean).length} />
 
                 {/* ═══ LAYOUT PRINCIPAL: Steps + Contenido + Panel derecho ═══ */}
-                <div className="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-4">
+                <div className={clsx('grid grid-cols-1 gap-4', props.seguimientoPaciente?.plan && 'lg:grid-cols-[1fr_300px]')}>
 
                     {/* ── Columna principal ── */}
                     <div className="space-y-4">
@@ -157,10 +142,10 @@ export default function Index(props: PerfilProps) {
                             {stepActivo === 'valoracion' && (
                                 <>
                                     <Desplegable modoModal modalSuspendido={modalEvalEditar || modalEvalCrear} titulo="Evaluación nutricional" tiene={!!props.evaluacion} abierto={acordeonAbierto === 'evaluacion'} onToggle={() => toggleAcordeon('evaluacion')}>
-                                        <TarjetaEvaluacion registro={props.evaluacion} onRegistrar={() => setModalEvalCrear(true)} onEditar={() => setModalEvalEditar(true)} bloqueada={bloqueada} idPaciente={props.paciente.id_paciente} />
+                                        <TarjetaEvaluacion registro={props.evaluacion} onRegistrar={() => setModalEvalCrear(true)} onEditar={() => setModalEvalEditar(true)} bloqueada={false} idPaciente={props.paciente.id_paciente} />
                                     </Desplegable>
                                     <Desplegable modoModal modalSuspendido={modalHabitosEditar || modalHabitosCrear} titulo="Hábitos alimentarios" tiene={!!props.habitos} abierto={acordeonAbierto === 'habitos'} onToggle={() => toggleAcordeon('habitos')}>
-                                        <TarjetaHabitos registro={props.habitos} onRegistrar={() => setModalHabitosCrear(true)} onEditar={() => setModalHabitosEditar(true)} bloqueada={bloqueada} idPaciente={props.paciente.id_paciente} />
+                                        <TarjetaHabitos registro={props.habitos} onRegistrar={() => setModalHabitosCrear(true)} onEditar={() => setModalHabitosEditar(true)} bloqueada={false} idPaciente={props.paciente.id_paciente} />
                                     </Desplegable>
                                     <Desplegable modoModal modalSuspendido={modalPref || modalPrefCrear || modalRest || modalRestCrear} titulo="Preferencias y restricciones" tiene={!!props.preferencias || !!props.restricciones} abierto={acordeonAbierto === 'prefrest'} onToggle={() => toggleAcordeon('prefrest')}>
                                         <div className="p-5 space-y-4">
@@ -170,10 +155,10 @@ export default function Index(props: PerfilProps) {
                                                 <TabInterno id="rest" activo={tabPrefRest === 'rest'} onClick={() => setTabPrefRest('rest')} label="Restricciones" tiene={!!props.restricciones} />
                                             </div>
                                             {tabPrefRest === 'pref' && (
-                                                <TarjetaPreferencias registro={props.preferencias} onRegistrar={() => setModalPrefCrear(true)} onEditar={() => setModalPref(true)} bloqueada={bloqueada} idPaciente={props.paciente.id_paciente} />
+                                                <TarjetaPreferencias registro={props.preferencias} onRegistrar={() => setModalPrefCrear(true)} onEditar={() => setModalPref(true)} bloqueada={false} idPaciente={props.paciente.id_paciente} />
                                             )}
                                             {tabPrefRest === 'rest' && (
-                                                <TarjetaRestricciones registro={props.restricciones} onRegistrar={() => setModalRestCrear(true)} onEditar={() => setModalRest(true)} bloqueada={bloqueada} idPaciente={props.paciente.id_paciente} />
+                                                <TarjetaRestricciones registro={props.restricciones} onRegistrar={() => setModalRestCrear(true)} onEditar={() => setModalRest(true)} bloqueada={false} idPaciente={props.paciente.id_paciente} />
                                             )}
                                         </div>
                                     </Desplegable>
@@ -182,7 +167,16 @@ export default function Index(props: PerfilProps) {
 
                             {stepActivo === 'calculo' && (
                                 <>
-                                    <Desplegable modoModal titulo="Requerimiento nutricional" tiene={!!props.requerimientoNutricional} textoTiene="Calculado" textoPendiente="Sin calcular aún" abierto={acordeonCalculo === 'requerimiento'} onToggle={() => toggle(setAcordeonCalculo, 'requerimiento')}>
+                                    <Desplegable
+                                        modoModal
+                                        titulo="Requerimiento nutricional"
+                                        tiene={!!props.requerimientoNutricional}
+                                        textoTiene={props.estadoRecalculoRequerimiento.requiere_recalculo ? 'Requiere recálculo' : 'Actualizado'}
+                                        textoPendiente="Sin calcular aún"
+                                        icono={props.requerimientoNutricional && props.estadoRecalculoRequerimiento.requiere_recalculo ? <AlertTriangle size={16} strokeWidth={1.8} className="shrink-0 text-brand-orange" /> : undefined}
+                                        abierto={acordeonCalculo === 'requerimiento'}
+                                        onToggle={() => toggle(setAcordeonCalculo, 'requerimiento')}
+                                    >
                                         <div className="p-4">
                                             <TarjetaRequerimientoNutricional pacienteId={props.paciente.id_paciente} requerimiento={props.requerimientoNutricional} evaluacion={props.evaluacion} objetivo={props.objetivo} estadoRecalculo={props.estadoRecalculoRequerimiento} />
                                         </div>
@@ -208,7 +202,7 @@ export default function Index(props: PerfilProps) {
                                             diaInicial={diaInicialDisponibilidad}
                                         />
                                         {elegibleParaPlan || props.planAlimentarioPrincipal
-                                            ? <PlanAlimentarioCard plan={props.planAlimentarioPrincipal} recomendacion={props.recomendacionExpertaAprobada} puedeGenerar={props.puedeGenerarPlanSemanal} alimentos={props.alimentosPlan} recetas={props.recetasPlan} pacienteId={props.paciente.id_paciente} />
+                                            ? <PlanAlimentarioCard plan={props.planAlimentarioPrincipal} recomendacion={props.recomendacionExperta} puedeGenerar={props.puedeGenerarPlanSemanal} alimentos={props.alimentosPlan} recetas={props.recetasPlan} pacienteId={props.paciente.id_paciente} requerimientoActualId={props.requerimientoNutricional?.id_requerimiento_nutricional} />
                                             : <BloqueoPlanificacion motivo={props.elegibilidadPlanificacion.motivo} />}
                                         <Link
                                             href={route('nutricionista.pacientes.planes-alimentarios.historial', props.paciente.id_paciente)}
@@ -256,34 +250,26 @@ export default function Index(props: PerfilProps) {
                         </div>
                     </div>
 
-                    {/* ── Panel lateral derecho: Consulta ── */}
-                    <aside className="lg:sticky lg:top-20 lg:self-start space-y-3">
-                        {/* Consulta nutricional */}
-                        <div className="card-elevated overflow-hidden">
-                            <TarjetaConsultaNutricional registro={props.consulta} abrir={() => setModal('consulta')} />
-                        </div>
-
+                    {/* ── Panel lateral derecho ── */}
+                    {props.seguimientoPaciente?.plan && <aside className="lg:sticky lg:top-20 lg:self-start space-y-3">
                         {/* Descargar reporte */}
-                        {props.seguimientoPaciente?.plan && (
-                            <a
-                                className="card-elevated flex items-center gap-2.5 px-4 py-3 transition-colors hover:bg-black/[0.015] dark:hover:bg-white/[0.02]"
-                                href={route('nutricionista.pacientes.reporte-seguimiento-evolucion-pdf', props.paciente.id_paciente)}
-                                target="_blank"
-                                rel="noreferrer"
-                            >
-                                <Download size={14} strokeWidth={1.8} className="text-brand-green-dark dark:text-brand-green" />
-                                <div>
-                                    <p className="text-[11.5px] font-semibold text-ink dark:text-ink-dark">Reporte de seguimiento</p>
-                                    <p className="text-[9.5px] text-ink-muted dark:text-ink-muted-dark">Descargar PDF de evolución</p>
-                                </div>
-                            </a>
-                        )}
-                    </aside>
+                        <a
+                            className="card-elevated flex items-center gap-2.5 px-4 py-3 transition-colors hover:bg-black/[0.015] dark:hover:bg-white/[0.02]"
+                            href={route('nutricionista.pacientes.reporte-seguimiento-evolucion-pdf', props.paciente.id_paciente)}
+                            target="_blank"
+                            rel="noreferrer"
+                        >
+                            <Download size={14} strokeWidth={1.8} className="text-brand-green-dark dark:text-brand-green" />
+                            <div>
+                                <p className="text-[11.5px] font-semibold text-ink dark:text-ink-dark">Reporte de seguimiento</p>
+                                <p className="text-[9.5px] text-ink-muted dark:text-ink-muted-dark">Descargar PDF de evolución</p>
+                            </div>
+                        </a>
+                    </aside>}
                 </div>
             </main>
 
             {/* Modales */}
-            <FormularioConsultaNutricional {...comunes} abierto={modal === 'consulta'} registro={props.consulta} opciones={props.opciones} />
             <ModalEvaluacion abierto={modalEvalEditar} cerrar={() => setModalEvalEditar(false)} registro={props.evaluacion} pacienteId={props.paciente.id_paciente} opciones={props.opciones} />
             <ModalEvaluacion abierto={modalEvalCrear} cerrar={() => setModalEvalCrear(false)} registro={null} pacienteId={props.paciente.id_paciente} opciones={props.opciones} />
             <ModalHabitos abierto={modalHabitosEditar} cerrar={() => setModalHabitosEditar(false)} registro={props.habitos} pacienteId={props.paciente.id_paciente} opciones={props.opciones} />

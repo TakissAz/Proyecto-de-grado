@@ -102,7 +102,7 @@ export default function EditarEcografia({ abierto, idPaciente, ecografia, onCerr
 
                     {/* Hallazgos */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <CheckboxItem label="Morfología compatible PMOS" descripcion="Criterio ovárico para diagnóstico PMOS" checked={data.morfologia_compatible_pmos} onChange={(v) => setData('morfologia_compatible_pmos', v)} />
+                        <CheckboxItem label="Morfología compatible SOMP" descripcion="Criterio ovárico para diagnóstico SOMP" checked={data.morfologia_compatible_pmos} onChange={(v) => setData('morfologia_compatible_pmos', v)} />
                         <CheckboxItem label="Distribución periférica" descripcion="Folículos en collar de perlas periférico" checked={data.distribucion_periferica} onChange={(v) => setData('distribucion_periferica', v)} />
                     </div>
 

@@ -64,6 +64,8 @@ class ReportePlanAlimentarioPdfController extends Controller
             'datosClinicos' => $this->datosClinicos($hechos),
             'datosNutricionales' => $this->datosNutricionales($hechos, $recomendacion),
             'contextoAlimentario' => $this->contextoAlimentario($hechos),
+            'seguridadAlimentaria' => $this->seguridadAlimentaria($componentes, $hechos),
+            'trazabilidadPlan' => $this->trazabilidadPlan($plan, $resumen, $recomendacion),
         ];
 
         return Pdf::loadView('pdf.nutricion.reporte-plan-alimentario', $datos)
@@ -74,8 +76,8 @@ class ReportePlanAlimentarioPdfController extends Controller
     private function datosClinicos(array $h): array
     {
         return [
-            'PMOS confirmado' => $this->siNoEstudio($this->dato($h, ['diagnostico_pmos.diagnostico_confirmado', 'diagnostico_pmos_confirmado'])),
-            'Fenotipo PMOS' => $this->dato($h, ['diagnostico_pmos.fenotipo_pmos', 'fenotipo_pmos']),
+            'SOMP confirmado' => $this->siNoEstudio($this->dato($h, ['diagnostico_pmos.diagnostico_confirmado', 'diagnostico_pmos_confirmado'])),
+            'Fenotipo SOMP' => $this->dato($h, ['diagnostico_pmos.fenotipo_pmos', 'fenotipo_pmos']),
             'Severidad clínica' => $this->dato($h, ['diagnostico_pmos.severidad_clinica', 'severidad_clinica']),
             'Riesgo metabólico' => $this->dato($h, ['diagnostico_pmos.riesgo_metabolico', 'riesgo_metabolico']),
             'RI confirmada' => $this->siNoEstudio($this->dato($h, ['diagnostico_resistencia_insulina.resistencia_confirmada', 'resistencia_insulina_confirmada'])),
@@ -113,6 +115,7 @@ class ReportePlanAlimentarioPdfController extends Controller
             'Alimentos no tolerados' => ['restricciones_alimentarias.alimentos_no_tolerados', 'alimentos_no_tolerados'],
             'Alimentos rechazados' => ['restricciones_alimentarias.alimentos_rechazados', 'alimentos_rechazados'],
             'Alimentos preferidos' => ['preferencias_alimentarias.alimentos_preferidos', 'alimentos_preferidos'],
+            'Alimentos no preferidos' => ['preferencias_alimentarias.alimentos_no_preferidos', 'alimentos_no_preferidos'],
             'Comidas preferidas' => ['preferencias_alimentarias.comidas_preferidas', 'comidas_preferidas'],
             'Preparaciones preferidas' => ['preferencias_alimentarias.preparaciones_preferidas', 'preparaciones_preferidas'],
             'Sabores preferidos' => ['preferencias_alimentarias.sabores_preferidos', 'sabores_preferidos'],
@@ -122,6 +125,62 @@ class ReportePlanAlimentarioPdfController extends Controller
         ])->all();
         $resultado['Hábitos relevantes'] = $this->habitos($h);
         return $resultado;
+    }
+
+    private function trazabilidadPlan(PlanAlimentario $plan, mixed $resumen, mixed $recomendacion): array
+    {
+        $fueraDeMargen = collect($resumen)
+            ->filter(fn (array $fila): bool => $fila['alerta'])
+            ->pluck('nombre')->values()->all();
+
+        return [
+            'origen' => $plan->generado_por_sistema_experto
+                ? 'Propuesta del sistema experto, sujeta a validación de nutrición.'
+                : 'Planificación registrada o ajustada manualmente por nutrición.',
+            'fundamento' => $recomendacion?->conclusion
+                ?: ($plan->objetivo_plan ?: 'Objetivos nutricionales vigentes de la paciente.'),
+            'criterio_rango' => 'Se prioriza 85%–115% de la meta semanal para calorías, proteínas, carbohidratos y grasas. En fibra, 100% cubre el mínimo recomendado.',
+            'estado_balance' => $fueraDeMargen === []
+                ? 'Todas las metas evaluadas se encuentran dentro del rango priorizado.'
+                : 'Revisión profesional requerida en: '.implode(', ', $fueraDeMargen).'.',
+            'requiere_revision' => $fueraDeMargen !== [],
+        ];
+    }
+
+    private function seguridadAlimentaria(mixed $componentes, array $hechos): array
+    {
+        $categorias = [
+            'Alergias' => ['restricciones_alimentarias.alergias', 'alergias'],
+            'Intolerancias' => ['restricciones_alimentarias.intolerancias', 'intolerancias'],
+            'Alimentos restringidos' => ['restricciones_alimentarias.alimentos_restringidos', 'alimentos_restringidos'],
+            'Alimentos no tolerados' => ['restricciones_alimentarias.alimentos_no_tolerados', 'alimentos_no_tolerados'],
+            'Alimentos rechazados' => ['restricciones_alimentarias.alimentos_rechazados', 'alimentos_rechazados'],
+        ];
+        $textoPlan = collect($componentes)->map(function ($componente): string {
+            $ingredientes = $componente->receta?->alimentos?->pluck('nombre')->all() ?? [];
+            return implode(' ', array_filter([
+                $componente->receta?->nombre,
+                $componente->receta?->descripcion,
+                $componente->nombre_manual,
+                $componente->alimento?->nombre,
+                ...$ingredientes,
+            ]));
+        })->implode(' ');
+        $textoPlan = $this->normalizar($textoPlan);
+
+        return collect($categorias)->mapWithKeys(function (array $rutas, string $etiqueta) use ($hechos, $textoPlan): array {
+            $registrados = $this->lista($this->dato($hechos, $rutas));
+            $coincidencias = collect($registrados)->filter(function (string $valor) use ($textoPlan): bool {
+                $normalizado = $this->normalizar($valor);
+                return mb_strlen($normalizado) >= 3 && str_contains($textoPlan, $normalizado);
+            })->values()->all();
+
+            return [$etiqueta => [
+                'registrados' => $registrados,
+                'coincidencias' => $coincidencias,
+                'seguro' => $coincidencias === [],
+            ]];
+        })->all();
     }
 
     private function habitos(array $h): array
@@ -151,6 +210,12 @@ class ReportePlanAlimentarioPdfController extends Controller
         if (is_array($valor)) return array_values(array_filter($valor, fn ($v) => filled($v)));
         if (! filled($valor)) return [];
         return array_values(array_filter(array_map('trim', preg_split('/[,;\r\n]+/u', (string) $valor) ?: [])));
+    }
+
+    private function normalizar(mixed $valor): string
+    {
+        return \Illuminate\Support\Str::of((string) ($valor ?? ''))
+            ->ascii()->lower()->squish()->value();
     }
 
     private function siNoEstudio(mixed $valor): string

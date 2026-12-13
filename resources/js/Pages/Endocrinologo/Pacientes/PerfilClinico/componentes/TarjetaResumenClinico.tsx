@@ -26,7 +26,7 @@ export default function TarjetaResumenClinico({ resumen }: Props) {
                 {resumen.diagnostico_pmos ? (
                     <>
                         <div>
-                            <p className="text-[10.5px] uppercase tracking-wide font-semibold text-ink-muted dark:text-ink-muted-dark">PMOS</p>
+                            <p className="text-[10.5px] uppercase tracking-wide font-semibold text-ink-muted dark:text-ink-muted-dark">SOMP</p>
                             <div className="mt-1">
                                 <Badge color={resumen.diagnostico_pmos.confirmado ? 'red' : 'orange'}>
                                     {resumen.diagnostico_pmos.confirmado ? 'Confirmado' : 'En evaluación'}
@@ -38,7 +38,7 @@ export default function TarjetaResumenClinico({ resumen }: Props) {
                         ) : null}
                     </>
                 ) : (
-                    <Detalle etiqueta="PMOS" valor="Sin diagnóstico" />
+                    <Detalle etiqueta="SOMP" valor="Sin diagnóstico" />
                 )}
 
                 {resumen.diagnostico_resistencia_insulina ? (

@@ -10,6 +10,7 @@ import type { HistoriaMenstrualData } from './tipos';
 
 interface RegistroHistorial extends HistoriaMenstrualData {
     estado?: string;
+    fecha_control?: string | null;
     created_at?: string | null;
     updated_at?: string | null;
 }
@@ -33,7 +34,7 @@ export default function HistorialMenstrual({ paciente, registros }: Props) {
         return registros.filter(r => {
             if (regularidad && r.regularidad_ciclo !== regularidad) return false;
             if (hallazgo && !(r as unknown as Record<string, boolean>)[hallazgo]) return false;
-            const fecha = (r.created_at ?? '').slice(0, 10);
+            const fecha = r.fecha_control ?? (r.created_at ?? '').slice(0, 10);
             if (desde && fecha < desde) return false;
             if (hasta && fecha > hasta) return false;
             return true;
@@ -233,7 +234,7 @@ function GraficoEvolucion({ registros }: { registros: RegistroHistorial[] }) {
     const intervalos = ordenados.map(r => r.intervalo_entre_ciclos_dias ?? null);
     const duraciones = ordenados.map(r => r.duracion_ciclo_dias ?? null);
     const progesteronas = ordenados.map(r => r.progesterona_lutea ?? null);
-    const fechas = ordenados.map(r => r.created_at ?? '—');
+    const fechas = ordenados.map(r => r.fecha_control ?? r.created_at ?? '—');
 
     const tieneIntervalos = intervalos.some(v => v !== null);
     const tieneDuraciones = duraciones.some(v => v !== null);
@@ -252,6 +253,7 @@ function GraficoEvolucion({ registros }: { registros: RegistroHistorial[] }) {
                 {tieneIntervalos && (
                     <GraficoLinea
                         label="Intervalo entre ciclos"
+                        descripcion="Días entre el inicio de un ciclo y el siguiente."
                         unidad="días"
                         valores={intervalos}
                         fechas={fechas}
@@ -264,6 +266,7 @@ function GraficoEvolucion({ registros }: { registros: RegistroHistorial[] }) {
                 {tieneDuraciones && (
                     <GraficoLinea
                         label="Duración del sangrado"
+                        descripcion="Días de sangrado reportados en cada control."
                         unidad="días"
                         valores={duraciones}
                         fechas={fechas}
@@ -276,6 +279,7 @@ function GraficoEvolucion({ registros }: { registros: RegistroHistorial[] }) {
                 {tieneProgesterona && (
                     <GraficoLinea
                         label="Progesterona lútea"
+                        descripcion="Resultado registrado en fase lútea; se interpreta junto al día del ciclo."
                         unidad="ng/mL"
                         valores={progesteronas}
                         fechas={fechas}
@@ -290,8 +294,8 @@ function GraficoEvolucion({ registros }: { registros: RegistroHistorial[] }) {
     );
 }
 
-function GraficoLinea({ label, unidad, valores, fechas, rangoMin, rangoMax, colorLinea, colorPunto }: {
-    label: string; unidad: string; valores: (number | null)[]; fechas: string[];
+function GraficoLinea({ label, descripcion, unidad, valores, fechas, rangoMin, rangoMax, colorLinea, colorPunto }: {
+    label: string; descripcion: string; unidad: string; valores: (number | null)[]; fechas: string[];
     rangoMin: number; rangoMax: number; colorLinea: string; colorPunto: string;
 }) {
     const valoresValidos = valores.map((v, i) => v !== null ? { valor: v, idx: i } : null).filter(Boolean) as { valor: number; idx: number }[];
@@ -319,6 +323,14 @@ function GraficoLinea({ label, unidad, valores, fechas, rangoMin, rangoMax, colo
     });
 
     const polyline = puntos.map(p => `${p.x},${p.y}`).join(' ');
+    const ultimo = puntos[puntos.length - 1];
+    const anterior = puntos.length > 1 ? puntos[puntos.length - 2] : null;
+    const enRangoUltimo = ultimo.valor >= rangoMin && ultimo.valor <= rangoMax;
+    const variacion = anterior ? ultimo.valor - anterior.valor : null;
+    const formatearFecha = (valor: string) => {
+        const fecha = new Date(`${valor.slice(0, 10)}T12:00:00`);
+        return Number.isNaN(fecha.getTime()) ? valor.slice(0, 10) : fecha.toLocaleDateString('es-BO', { day: '2-digit', month: 'short' });
+    };
 
     // Zona normal Y
     const yTop = padT + chartH - ((rangoMax - minVal) / rango) * chartH;
@@ -335,7 +347,7 @@ function GraficoLinea({ label, unidad, valores, fechas, rangoMin, rangoMax, colo
     return (
         <div className="group/chart cursor-pointer transition-all hover:scale-[1.02]">
             <div className="flex items-center justify-between mb-1.5">
-                <p className="text-[10.5px] font-semibold text-ink dark:text-ink-dark">{label}</p>
+                <div><p className="text-[10.5px] font-semibold text-ink dark:text-ink-dark">{label}</p><p className="mt-0.5 text-[9px] leading-relaxed text-ink-muted dark:text-ink-muted-dark">{descripcion}</p></div>
                 <p className="text-[9px] rounded bg-brand-green/10 px-1.5 py-0.5 text-brand-green-dark dark:bg-brand-green/5 dark:text-brand-green font-medium">
                     {rangoMin}–{rangoMax}
                 </p>
@@ -374,12 +386,31 @@ function GraficoLinea({ label, unidad, valores, fechas, rangoMin, rangoMax, colo
                                 </text>
                                 {/* Fecha en el eje X */}
                                 <text x={p.x} y={H - 4} textAnchor="middle" fontSize="7" className="fill-ink-muted dark:fill-ink-muted-dark" fontWeight="500">
-                                    {p.fecha?.slice(5) ?? ''}
+                                    {formatearFecha(p.fecha ?? '')}
                                 </text>
                             </g>
                         );
                     })}
                 </svg>
+                <div className="mt-2 grid grid-cols-2 gap-2 border-t border-surface-border pt-2 dark:border-surface-border-dark">
+                    <div>
+                        <p className="text-[8px] font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-muted-dark">Ultimo control</p>
+                        <p className={clsx('mt-0.5 text-[11px] font-bold', enRangoUltimo ? 'text-brand-green-dark dark:text-brand-green' : 'text-brand-orange')}>
+                            {ultimo.valor} {unidad}
+                        </p>
+                    </div>
+                    <div className="text-right">
+                        <p className="text-[8px] font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-muted-dark">Cambio vs. anterior</p>
+                        <p className={clsx('mt-0.5 text-[11px] font-bold', variacion === null || variacion === 0 ? 'text-ink dark:text-ink-dark' : variacion > 0 ? 'text-brand-orange' : 'text-brand-green-dark dark:text-brand-green')}>
+                            {variacion === null ? 'Sin dato previo' : `${variacion > 0 ? '+' : ''}${variacion.toFixed(2)} ${unidad}`}
+                        </p>
+                    </div>
+                </div>
+                <p className={clsx('mt-2 rounded-lg px-2 py-1.5 text-[9px] leading-relaxed', enRangoUltimo ? 'bg-brand-green/10 text-brand-green-dark dark:bg-brand-green/5 dark:text-brand-green' : 'bg-brand-orange/10 text-brand-orange-dark dark:bg-brand-orange/5 dark:text-brand-orange')}>
+                    {enRangoUltimo
+                        ? `El ultimo valor esta dentro del rango de referencia (${rangoMin}-${rangoMax} ${unidad}).`
+                        : `El ultimo valor esta fuera del rango de referencia (${rangoMin}-${rangoMax} ${unidad}) y requiere revision clinica.`}
+                </p>
                 {/* Último valor destacado */}
                 <div className="mt-2 flex items-center justify-between px-1">
                     <span className="text-[9px] text-ink-muted dark:text-ink-muted-dark">Último:</span>

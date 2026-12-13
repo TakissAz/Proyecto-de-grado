@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 class DiagnosticoPmosService
 {
     /**
-     * Evalúa los criterios PMOS de la paciente según datos ya registrados.
+     * Evalúa los criterios SOMP de la paciente según datos ya registrados.
      * Retorna una sugerencia diagnóstica (no la guarda, solo la prepara).
      */
     public function evaluarCriterios(Paciente $paciente): array
@@ -21,6 +21,10 @@ class DiagnosticoPmosService
             'resultadosPerfilAndrogenico',
             'resultadosDiferencialesEndocrinos',
             'evaluacionesEcograficas',
+            'evaluacionesFisicasEndocrinas',
+            'resultadosGlucosaInsulina',
+            'resultadosPerfilLipidico',
+            'antecedentesEndocrinoMetabolicos',
         ]);
 
         $historia = $paciente->historiaMenstrual->sortByDesc('id_historia_menstrual')->first();
@@ -28,6 +32,10 @@ class DiagnosticoPmosService
         $androgenico = $paciente->resultadosPerfilAndrogenico->sortByDesc('id_perfil_androgenico')->first();
         $diferencial = $paciente->resultadosDiferencialesEndocrinos->sortByDesc('id_diferencial_endocrino')->first();
         $ecografia = $paciente->evaluacionesEcograficas->sortByDesc('id_ecografia')->first();
+        $evaluacionFisica = $paciente->evaluacionesFisicasEndocrinas->sortByDesc('id_evaluacion_fisica')->first();
+        $glucosaInsulina = $paciente->resultadosGlucosaInsulina->sortByDesc('id_glucosa_insulina')->first();
+        $perfilLipidico = $paciente->resultadosPerfilLipidico->sortByDesc('id_perfil_lipidico')->first();
+        $antecedentes = $paciente->antecedentesEndocrinoMetabolicos->sortByDesc('id_antecedente')->first();
 
         // Criterio 1: Alteración ovulatoria
         $cumpleAlteracionOvulatoria = false;
@@ -76,6 +84,13 @@ class DiagnosticoPmosService
 
         // Fenotipo sugerido
         $fenotipoSugerido = $this->determinarFenotipo($cumpleAlteracionOvulatoria, $cumpleHiperandrogenismo, $cumpleMorfologia);
+        $severidadSugerida = $this->determinarSeveridad($totalRotterdam);
+        [$riesgoMetabolicoSugerido, $fundamentosRiesgo] = $this->determinarRiesgoMetabolico(
+            $evaluacionFisica,
+            $glucosaInsulina,
+            $perfilLipidico,
+            $antecedentes,
+        );
 
         // Diagnóstico sugerido
         $alertasFaltantes = [];
@@ -106,6 +121,9 @@ class DiagnosticoPmosService
             'total_criterios_rotterdam'              => $totalRotterdam,
             'diagnostico_sugerido'                   => $diagnosticoSugerido,
             'fenotipo_sugerido'                      => $fenotipoSugerido,
+            'severidad_clinica_sugerida'             => $severidadSugerida,
+            'riesgo_metabolico_sugerido'             => $riesgoMetabolicoSugerido,
+            'fundamentos_riesgo_metabolico'          => $fundamentosRiesgo,
             'alertas_datos_faltantes'                => $alertasFaltantes,
             // IDs de relaciones para vincular al diagnóstico
             'id_historia_menstrual'       => $historia?->id_historia_menstrual,
@@ -117,7 +135,7 @@ class DiagnosticoPmosService
     }
 
     /**
-     * Crea el diagnóstico PMOS confirmado por el endocrinólogo.
+     * Crea el diagnóstico SOMP confirmado por el endocrinólogo.
      */
     public function crear(Paciente $paciente, array $data): DiagnosticoPmos
     {
@@ -153,7 +171,7 @@ class DiagnosticoPmosService
     }
 
     /**
-     * Actualiza el diagnóstico PMOS.
+     * Actualiza el diagnóstico SOMP.
      */
     public function actualizar(DiagnosticoPmos $diagnostico, array $data): DiagnosticoPmos
     {
@@ -187,5 +205,57 @@ class DiagnosticoPmosService
         if (!$ovulacion && $hiperandrogenismo && $morfologia) return 'C_ovulatorio';
         if ($ovulacion && !$hiperandrogenismo && $morfologia) return 'D_no_hiperandrogenico';
         return null;
+    }
+
+    private function determinarSeveridad(int $criteriosRotterdam): string
+    {
+        return match (true) {
+            $criteriosRotterdam >= 3 => 'severa',
+            $criteriosRotterdam >= 2 => 'moderada',
+            $criteriosRotterdam === 1 => 'leve',
+            default => 'no_clasificada',
+        };
+    }
+
+    /**
+     * Estratificación transparente: integra únicamente los últimos datos clínicos
+     * disponibles y devuelve el fundamento para que el especialista lo revise.
+     */
+    private function determinarRiesgoMetabolico($fisica, $glucosa, $lipidos, $antecedentes): array
+    {
+        if (! $fisica && ! $glucosa && ! $lipidos && ! $antecedentes) {
+            return ['no_evaluado', []];
+        }
+
+        $puntos = 0;
+        $fundamentos = [];
+        $numero = static fn ($valor): float => is_numeric($valor) ? (float) $valor : 0.0;
+
+        if ($fisica) {
+            if ($numero($fisica->imc) >= 30) { $puntos++; $fundamentos[] = 'IMC en rango de obesidad'; }
+            elseif ($numero($fisica->imc) >= 25) { $puntos++; $fundamentos[] = 'IMC por encima del rango saludable'; }
+            if ($numero($fisica->circunferencia_cintura) >= 88) { $puntos++; $fundamentos[] = 'Circunferencia de cintura elevada'; }
+            if (($fisica->presion_sistolica ?? 0) >= 130 || ($fisica->presion_diastolica ?? 0) >= 85) { $puntos++; $fundamentos[] = 'Presión arterial elevada'; }
+        }
+
+        if ($glucosa) {
+            if ($numero($glucosa->homa_ir) >= 2.5 || (bool) $glucosa->resistencia_insulina_sugerida) { $puntos++; $fundamentos[] = 'Indicador de resistencia a la insulina'; }
+            if ($numero($glucosa->glucosa_ayunas) >= 100 || $numero($glucosa->hemoglobina_glicosilada) >= 5.7 || $numero($glucosa->glucosa_2h_ogtt) >= 140) { $puntos++; $fundamentos[] = 'Alteración glucémica'; }
+            if ((bool) $glucosa->hiperinsulinemia) { $puntos++; $fundamentos[] = 'Hiperinsulinemia registrada'; }
+        }
+
+        if ($lipidos && ($numero($lipidos->trigliceridos) >= 150 || $numero($lipidos->hdl) > 0 && $numero($lipidos->hdl) < 50 || (bool) $lipidos->dislipidemia_sugerida)) {
+            $puntos++; $fundamentos[] = 'Alteración del perfil lipídico';
+        }
+
+        if ($antecedentes && ($antecedentes->diabetes_personal || $antecedentes->diabetes_familiar || $antecedentes->hipertension_personal || $antecedentes->dislipidemia_personal)) {
+            $puntos++; $fundamentos[] = 'Antecedente endocrino-metabólico relevante';
+        }
+
+        return [match (true) {
+            $puntos >= 4 => 'alto',
+            $puntos >= 2 => 'moderado',
+            default => 'bajo',
+        }, $fundamentos];
     }
 }

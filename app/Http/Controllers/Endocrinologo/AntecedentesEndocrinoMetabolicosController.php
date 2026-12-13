@@ -85,9 +85,12 @@ class AntecedentesEndocrinoMetabolicosController extends Controller
     public function historial(Paciente $paciente): Response
     {
         $paciente->loadMissing('user');
-        $registros = AntecedenteEndocrinoMetabolico::where('id_paciente', $paciente->id_paciente)
-            ->latest('created_at')
+        $registros = AntecedenteEndocrinoMetabolico::query()
+            ->with('consultaEndocrinologica:id_consulta_endocrinologica,fecha_consulta')
+            ->where('id_paciente', $paciente->id_paciente)
             ->get()
+            ->sortByDesc(fn ($r) => $r->consultaEndocrinologica?->fecha_consulta ?? $r->created_at)
+            ->values()
             ->map(fn ($r) => [
                 'id_antecedente'              => $r->id_antecedente,
                 'id_consulta_endocrinologica' => $r->id_consulta_endocrinologica,
@@ -108,6 +111,7 @@ class AntecedentesEndocrinoMetabolicosController extends Controller
                 'medicamentos_detalle'        => $r->medicamentos_detalle,
                 'observaciones'               => $r->observaciones,
                 'estado'                      => $r->estado,
+                'fecha_control'               => $r->consultaEndocrinologica?->fecha_consulta?->format('Y-m-d'),
                 'created_at'                  => $r->created_at?->format('Y-m-d H:i'),
                 'updated_at'                  => $r->updated_at?->format('Y-m-d H:i'),
             ]);

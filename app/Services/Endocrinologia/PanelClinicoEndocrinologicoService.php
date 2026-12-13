@@ -69,7 +69,7 @@ class PanelClinicoEndocrinologicoService
     private function historial(Collection $pmos, Collection $ri): array
     {
         return $pmos->map(fn ($r) => [
-            'id' => 'pmos-'.$r->id_diagnostico_pmos, 'tipo' => 'PMOS', 'fecha' => $r->fecha_diagnostico?->format('Y-m-d'),
+            'id' => 'pmos-'.$r->id_diagnostico_pmos, 'tipo' => 'SOMP', 'fecha' => $r->fecha_diagnostico?->format('Y-m-d'),
             'confirmado' => (bool) $r->diagnostico_confirmado, 'resultado' => $r->fenotipo_pmos,
             'estado_validacion' => $r->estado_validacion_experta, 'confianza' => $r->confianza_experta,
             'generado_por_motor' => (bool) $r->generado_por_motor_experto, 'fecha_actualizacion' => $r->updated_at?->toISOString(),

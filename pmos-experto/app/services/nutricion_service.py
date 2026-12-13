@@ -92,7 +92,7 @@ class NutricionService:
         if str(hechos.get("grado_resistencia") or "").lower() == "severa":
             reglas.append("NUT-RI-SEVERA")
         if hechos.get("diagnostico_pmos_confirmado") is True:
-            reglas.append("NUT-PMOS-ANTIINFLAMATORIO")
+            reglas.append("NUT-SOMP-ANTIINFLAMATORIO")
         if str(hechos.get("objetivo_principal") or "").lower() == "perdida_peso":
             reglas.append("NUT-PERDIDA-PESO")
         if isinstance(hechos.get("imc"), (int, float)) and hechos["imc"] >= 30:

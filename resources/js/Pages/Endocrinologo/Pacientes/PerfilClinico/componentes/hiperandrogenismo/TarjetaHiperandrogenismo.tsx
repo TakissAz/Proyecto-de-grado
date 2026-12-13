@@ -27,7 +27,7 @@ export default function TarjetaHiperandrogenismo({ hiperandrogenismo, idPaciente
                     </div>
                 </div>
                 <p className="text-[12px] text-ink-muted dark:text-ink-muted-dark mb-4 leading-relaxed">
-                    No se ha registrado la evaluación de hiperandrogenismo clínico. Este dato es necesario para el criterio de hiperandrogenismo en el diagnóstico PMOS.
+                    No se ha registrado la evaluación de hiperandrogenismo clínico. Este dato es necesario para el criterio de hiperandrogenismo en el diagnóstico SOMP.
                 </p>
                 <Boton variante="primary" tamano="sm" onClick={onRegistrar}>
                     <Plus size={13} strokeWidth={1.8} /> Registrar hiperandrogenismo

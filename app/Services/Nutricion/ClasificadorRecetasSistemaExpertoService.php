@@ -147,7 +147,7 @@ class ClasificadorRecetasSistemaExpertoService
 
         if ($contexto['pmos_confirmado'] && ($fibra >= 5 || $this->esAntiinflamatoria($textoReceta))) {
             $puntaje += 10;
-            $motivos[] = 'Su perfil de fibra o ingredientes es favorable para PMOS.';
+            $motivos[] = 'Su perfil de fibra o ingredientes es favorable para SOMP.';
         }
 
         if ($contexto['ansiedad_por_comida'] && ($porcentajeProteina >= 20 || $fibra >= 5)) {

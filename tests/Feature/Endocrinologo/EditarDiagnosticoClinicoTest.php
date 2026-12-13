@@ -25,7 +25,7 @@ class EditarDiagnosticoClinicoTest extends TestCase
         $this->pmos = Mockery::mock(DiagnosticoPmos::class)->makePartial();
         $this->pmos->forceFill([
             'id_diagnostico_pmos' => 101,
-            'reglas_activadas' => ['PMOS-ORIGINAL'],
+            'reglas_activadas' => ['SOMP-ORIGINAL'],
             'confianza_experta' => 0.95,
             'version_motor_experto' => 'pmos-v1',
         ]);
@@ -53,7 +53,7 @@ class EditarDiagnosticoClinicoTest extends TestCase
             ->assertJsonPath('success', true)
             ->assertJsonPath('data.fenotipo_pmos', 'A')
             ->assertJsonPath('data.diagnostico_confirmado', true);
-        $this->assertSame('Conclusión clínica PMOS', $this->pmos->conclusion_medica);
+        $this->assertSame('Conclusión clínica SOMP', $this->pmos->conclusion_medica);
     }
 
     public function test_endocrinologo_puede_actualizar_diagnostico_ri(): void
@@ -100,7 +100,7 @@ class EditarDiagnosticoClinicoTest extends TestCase
             ->assertOk()
             ->assertJsonMissingPath('data.reglas_activadas');
 
-        $this->assertSame(['PMOS-ORIGINAL'], $this->pmos->reglas_activadas);
+        $this->assertSame(['SOMP-ORIGINAL'], $this->pmos->reglas_activadas);
         $this->assertSame('0.95', $this->pmos->confianza_experta);
         $this->assertSame('pmos-v1', $this->pmos->version_motor_experto);
         $this->assertNull($this->pmos->estado_validacion_experta);
@@ -160,7 +160,7 @@ class EditarDiagnosticoClinicoTest extends TestCase
             'severidad_clinica' => 'moderada',
             'riesgo_metabolico' => 'alto',
             'tipo_hiperandrogenismo' => 'mixto',
-            'conclusion_medica' => 'Conclusión clínica PMOS',
+            'conclusion_medica' => 'Conclusión clínica SOMP',
             'recomendaciones_medicas' => 'Seguimiento endocrinológico',
             'estado' => 'registrado',
         ];

@@ -37,7 +37,7 @@ class FlujoOperativoNutricionalRealistaSeeder extends Seeder
             ->orderBy('ci')
             ->get();
 
-        if (! $endocrinologo || ! $nutricionista || $pacientes->count() !== 70) {
+        if (! $endocrinologo || ! $nutricionista || $pacientes->count() !== DatosClinicosNutricionalesRealistasSeeder::TOTAL_PACIENTES) {
             throw new RuntimeException('Primero ejecuta DatosClinicosNutricionalesRealistasSeeder.');
         }
 
@@ -47,7 +47,7 @@ class FlujoOperativoNutricionalRealistaSeeder extends Seeder
             }
         });
 
-        $this->command?->info('Flujo operativo: 70 pacientes distribuidos entre planes programados, en curso y finalizados.');
+        $this->command?->info('Flujo operativo: 85 pacientes distribuidos entre planes programados, en curso y finalizados.');
     }
 
     public function crearFlujo(int $numero, Paciente $paciente, User $endocrinologo, User $nutricionista): void
@@ -60,7 +60,7 @@ class FlujoOperativoNutricionalRealistaSeeder extends Seeder
             ['id_endocrinologo'=>$endocrinologo->id, 'id_nutricionista'=>$nutricionista->id,
                 'motivo_derivacion'=>$numero % 3 === 0
                     ? 'Resistencia a la insulina confirmada; requiere intervención nutricional individualizada.'
-                    : 'PMOS confirmado; requiere acompañamiento nutricional y seguimiento metabólico.',
+                    : 'SOMP confirmado; requiere acompañamiento nutricional y seguimiento metabólico.',
                 'prioridad'=>$numero % 5 === 0 ? 'alta' : 'normal', 'estado'=>$estadoDerivacion,
                 'fecha_derivacion'=>$inicio->copy()->subDays(10),
                 'fecha_vista'=>$estadoDerivacion === 'pendiente' ? null : $inicio->copy()->subDays(9),

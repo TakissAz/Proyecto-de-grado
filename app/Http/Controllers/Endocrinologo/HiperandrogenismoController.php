@@ -102,9 +102,12 @@ class HiperandrogenismoController extends Controller
     public function historial(Paciente $paciente): Response
     {
         $paciente->loadMissing('user');
-        $registros = HistoriaHiperandrogenica::where('id_paciente', $paciente->id_paciente)
-            ->latest('created_at')
+        $registros = HistoriaHiperandrogenica::query()
+            ->with('consultaEndocrinologica:id_consulta_endocrinologica,fecha_consulta')
+            ->where('id_paciente', $paciente->id_paciente)
             ->get()
+            ->sortByDesc(fn ($r) => $r->consultaEndocrinologica?->fecha_consulta ?? $r->created_at)
+            ->values()
             ->map(fn ($r) => [
                 'id_historia_hiperandrogenica' => $r->id_historia_hiperandrogenica,
                 'id_consulta_endocrinologica'  => $r->id_consulta_endocrinologica,
@@ -119,6 +122,7 @@ class HiperandrogenismoController extends Controller
                 'progresion_sintomas'          => $r->progresion_sintomas,
                 'observaciones'                => $r->observaciones,
                 'estado'                       => $r->estado,
+                'fecha_control'                => $r->consultaEndocrinologica?->fecha_consulta?->format('Y-m-d'),
                 'created_at'                   => $r->created_at?->format('Y-m-d H:i'),
                 'updated_at'                   => $r->updated_at?->format('Y-m-d H:i'),
             ]);

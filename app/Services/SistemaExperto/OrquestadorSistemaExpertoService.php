@@ -25,7 +25,7 @@ class OrquestadorSistemaExpertoService
             return $this->persistencia->guardarPmos($diagnostico, $respuesta);
         } catch (Throwable $exception) {
             throw new RuntimeException(
-                'No se pudo completar la evaluación experta de PMOS: '.$exception->getMessage(),
+                'No se pudo completar la evaluación experta de SOMP: '.$exception->getMessage(),
                 0,
                 $exception
             );

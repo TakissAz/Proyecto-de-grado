@@ -37,8 +37,8 @@ class GeneradorReportesNutricionistaService
                 'paciente'=>'Paciente','ci'=>'CI','plan'=>'Plan vigente','periodo'=>'Vigencia','estado_plan'=>'Estado del plan','estado'=>'Seguimiento','adherencia'=>'Adherencia','avance'=>'Registros','accion'=>'Acción sugerida',
             ], fn ($p) => ['paciente'=>$p['paciente']['nombre'],'ci'=>$p['paciente']['ci'] ?: 'Sin registro','plan'=>$p['plan']['nombre'],'periodo'=>($p['plan']['fecha_inicio'] ?: '—').' al '.($p['plan']['fecha_fin'] ?: '—'),'estado_plan'=>str_replace('_',' ',$p['plan']['estado']),'estado'=>str_replace('_',' ',$p['estado_seguimiento']),'adherencia'=>$p['adherencia_semanal'].'%','avance'=>$p['semana']['registradas'].'/'.$p['semana']['total'],'accion'=>$this->accionSugerida($p['estado_seguimiento'])]],
             'incidencias' => [[
-                'paciente'=>'Paciente','plan'=>'Plan evaluado','periodo'=>'Periodo','adherencia'=>'Adherencia','incidencias'=>'Total','principal'=>'Señal principal','estado'=>'Prioridad','accion'=>'Acción sugerida',
-            ], fn ($p) => ['paciente'=>$p['paciente']['nombre'],'plan'=>$p['plan']['nombre'],'periodo'=>($p['plan']['fecha_inicio'] ?: '—').' al '.($p['plan']['fecha_fin'] ?: '—'),'adherencia'=>$p['adherencia_semanal'].'%','incidencias'=>$p['semana']['parciales']+$p['semana']['reemplazadas']+$p['semana']['no_realizadas'],'principal'=>$this->incidenciaPrincipal($p['semana']),'estado'=>str_replace('_',' ',$p['estado_seguimiento']),'accion'=>$this->accionIncidencia($p)]],
+                'paciente'=>'Paciente','ci'=>'CI','adherencia'=>'Adherencia','incidencias'=>'Incidencias registradas','principal'=>'Hallazgo a revisar','estado'=>'Nivel de atención','accion'=>'En la consulta','periodo'=>'Periodo evaluado',
+            ], fn ($p) => ['paciente'=>$p['paciente']['nombre'],'ci'=>$p['paciente']['ci'] ?: 'Sin registro','adherencia'=>$p['adherencia_semanal'].'%','incidencias'=>$this->detalleIncidencias($p['semana']),'principal'=>$this->incidenciaPrincipal($p['semana']),'estado'=>$this->prioridadIncidencia($p['estado_seguimiento']),'accion'=>$this->accionIncidencia($p),'periodo'=>($p['plan']['fecha_inicio'] ?: '—').' al '.($p['plan']['fecha_fin'] ?: '—')]],
             default => [[
                 'paciente'=>'Paciente','plan'=>'Plan evaluado','periodo'=>'Periodo','adherencia'=>'Adherencia','evaluadas'=>'Comidas evaluadas','completadas'=>'Completadas','parciales'=>'Parciales','reemplazadas'=>'Reemplazadas','no_realizadas'=>'No realizadas','dias'=>'Días cumplidos','estado'=>'Estado',
             ], fn ($p) => ['paciente'=>$p['paciente']['nombre'],'plan'=>$p['plan']['nombre'],'periodo'=>($p['plan']['fecha_inicio'] ?: '—').' al '.($p['plan']['fecha_fin'] ?: '—'),'adherencia'=>$p['adherencia_semanal'].'%','evaluadas'=>$p['semana']['registradas'].'/'.$p['semana']['total'],'completadas'=>$p['semana']['completadas'],'parciales'=>$p['semana']['parciales'],'reemplazadas'=>$p['semana']['reemplazadas'],'no_realizadas'=>$p['semana']['no_realizadas'],'dias'=>$p['dias_cumplidos'].'/'.$p['dias_transcurridos'],'estado'=>str_replace('_',' ',$p['estado_seguimiento'])]],
@@ -48,12 +48,21 @@ class GeneradorReportesNutricionistaService
             '_avatar_url' => $item['paciente']['avatar_url'] ?? null,
         ] + $transformar($item))->values();
 
-        $respuesta = $this->respuesta($tipo, $columnas, $filas, [
+        $resumen = [
             ['etiqueta'=>'Pacientes incluidos','valor'=>$items->count()],
             ['etiqueta'=>'Adherencia promedio','valor'=>round((float)$items->avg('adherencia_semanal'),1).'%'],
             ['etiqueta'=>'Sin registros','valor'=>$items->where('semana.registradas',0)->count()],
             ['etiqueta'=>'Requieren atención','valor'=>$items->whereIn('estado_seguimiento',['requiere_atencion','sin_registros'])->count()],
-        ]);
+        ];
+        if ($tipo === 'incidencias') {
+            $resumen = [
+                ['etiqueta'=>'Pacientes con incidencias','valor'=>$items->count()],
+                ['etiqueta'=>'Incidencias registradas','valor'=>$items->sum(fn (array $item): int => $this->totalIncidencias($item['semana']))],
+                ['etiqueta'=>'Con omisiones','valor'=>$items->filter(fn (array $item): bool => (int) $item['semana']['no_realizadas'] > 0)->count()],
+                ['etiqueta'=>'Para priorizar','valor'=>$items->whereIn('estado_seguimiento',['requiere_atencion','sin_registros'])->count()],
+            ];
+        }
+        $respuesta = $this->respuesta($tipo, $columnas, $filas, $resumen);
 
         if ($tipo === 'pacientes') {
             $respuesta['graficos'] = [
@@ -97,6 +106,7 @@ class GeneradorReportesNutricionistaService
                 ]),
             ];
             $respuesta['interpretacion'] = $this->interpretacionIncidencias($items, array_sum($totales));
+            $respuesta['foco_revision'] = $this->focoIncidencias($items);
         }
 
         if ($tipo === 'sin_seguimiento') {
@@ -225,6 +235,36 @@ class GeneradorReportesNutricionistaService
         return ($tipos[$principal] ?? 0) > 0 ? $principal : 'Sin señal dominante';
     }
 
+    private function totalIncidencias(array $semana): int
+    {
+        return (int) $semana['parciales'] + (int) $semana['reemplazadas'] + (int) $semana['no_realizadas'];
+    }
+
+    private function detalleIncidencias(array $semana): string
+    {
+        $detalle = [];
+        foreach ([
+            'parciales' => 'parciales',
+            'reemplazadas' => 'reemplazos',
+            'no_realizadas' => 'no realizadas',
+        ] as $campo => $etiqueta) {
+            $cantidad = (int) ($semana[$campo] ?? 0);
+            if ($cantidad > 0) $detalle[] = "{$cantidad} {$etiqueta}";
+        }
+
+        return $detalle ? implode(' · ', $detalle) : 'Sin incidencias registradas';
+    }
+
+    private function prioridadIncidencia(string $estado): string
+    {
+        return match ($estado) {
+            'requiere_atencion' => 'Prioritaria',
+            'sin_registros' => 'Verificar registro',
+            'en_progreso' => 'Seguimiento',
+            default => 'Sin prioridad alta',
+        };
+    }
+
     private function accionIncidencia(array $item): string
     {
         if ($item['semana']['no_realizadas'] > 0) return 'Revisar motivo de omisión';
@@ -240,8 +280,67 @@ class GeneradorReportesNutricionistaService
         return "Se identificaron {$total} incidencia(s) en {$items->count()} paciente(s). {$noRealizadas} corresponden a comidas no realizadas; estos casos deben revisarse junto con comentarios, síntomas y disponibilidad de alimentos.";
     }
 
+    private function focoIncidencias(Collection $items): ?array
+    {
+        $paciente = $items->sortByDesc(function (array $item): int {
+            $prioridad = match ($item['estado_seguimiento']) {
+                'requiere_atencion' => 3,
+                'sin_registros' => 2,
+                'en_progreso' => 1,
+                default => 0,
+            };
+
+            return ($prioridad * 1000) + $this->totalIncidencias($item['semana']);
+        })->first();
+
+        if (! $paciente) return null;
+
+        return [
+            'paciente' => $paciente['paciente']['nombre'],
+            'detalle' => $this->detalleIncidencias($paciente['semana']),
+            'hallazgo' => $this->incidenciaPrincipal($paciente['semana']),
+            'accion' => $this->accionIncidencia($paciente),
+            'prioridad' => $this->prioridadIncidencia($paciente['estado_seguimiento']),
+        ];
+    }
+
     private function respuesta(string $tipo, array $columnas, Collection $filas, array $resumen): array
     {
-        return ['tipo'=>$tipo,'titulo'=>self::TIPOS[$tipo]['titulo'],'descripcion'=>self::TIPOS[$tipo]['descripcion'],'columnas'=>$columnas,'filas'=>$filas->all(),'resumen'=>$resumen];
+        return [
+            'tipo'=>$tipo,
+            'titulo'=>self::TIPOS[$tipo]['titulo'],
+            'descripcion'=>self::TIPOS[$tipo]['descripcion'],
+            'guia'=>$this->guiaReporte($tipo),
+            'columnas'=>$columnas,
+            'filas'=>$filas->all(),
+            'resumen'=>$resumen,
+        ];
+    }
+
+    private function guiaReporte(string $tipo): array
+    {
+        return match ($tipo) {
+            'pacientes' => [
+                'pregunta' => '¿Qué pacientes necesitan seguimiento, verificación o una revisión prioritaria?',
+                'lectura' => 'Cada fila reúne el plan vigente, los registros realizados y la acción sugerida para ese paciente.',
+            ],
+            'adherencia' => [
+                'pregunta' => '¿Cómo se está cumpliendo el plan y en qué pacientes conviene acompañar el proceso?',
+                'lectura' => 'Revisa el porcentaje de adherencia junto con comidas completadas, parciales, reemplazadas y no realizadas.',
+            ],
+            'planes' => [
+                'pregunta' => '¿Qué planes están vigentes, cuáles requieren revisión y cuál fue su origen?',
+                'lectura' => 'Cada fila identifica el periodo, estado, energía semanal y si la propuesta contó con asistencia experta.',
+            ],
+            'incidencias' => [
+                'pregunta' => '¿Qué paciente tuvo dificultades al registrar sus comidas y qué situación debe conversarse en la consulta?',
+                'lectura' => 'Busca primero las filas prioritarias. El detalle separa comidas parciales, reemplazos y comidas no realizadas; la última columna indica qué revisar.',
+            ],
+            'sin_seguimiento' => [
+                'pregunta' => '¿Qué pacientes todavía no tienen registros suficientes para valorar el seguimiento?',
+                'lectura' => 'Antes de interpretar incumplimiento, verifica fecha de inicio, acceso al plan y posibles barreras de registro.',
+            ],
+            default => ['pregunta' => '¿Qué información del seguimiento requiere una decisión profesional?', 'lectura' => 'Revisa cada fila junto con el contexto clínico de la paciente.'],
+        };
     }
 }

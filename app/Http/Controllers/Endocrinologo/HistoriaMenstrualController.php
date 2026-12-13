@@ -109,9 +109,12 @@ class HistoriaMenstrualController extends Controller
     public function historial(Paciente $paciente): Response
     {
         $paciente->loadMissing('user');
-        $registros = HistoriaMenstrual::where('id_paciente', $paciente->id_paciente)
-            ->latest('created_at')
+        $registros = HistoriaMenstrual::query()
+            ->with('consultaEndocrinologica:id_consulta_endocrinologica,fecha_consulta')
+            ->where('id_paciente', $paciente->id_paciente)
             ->get()
+            ->sortByDesc(fn ($r) => $r->consultaEndocrinologica?->fecha_consulta ?? $r->fecha_ultima_menstruacion ?? $r->created_at)
+            ->values()
             ->map(fn ($r) => [
                 'id_historia_menstrual'                 => $r->id_historia_menstrual,
                 'id_consulta_endocrinologica'           => $r->id_consulta_endocrinologica,
@@ -129,6 +132,8 @@ class HistoriaMenstrualController extends Controller
                 'confirma_anovulacion_por_progesterona' => $r->confirma_anovulacion_por_progesterona,
                 'observaciones'                         => $r->observaciones,
                 'estado'                                => $r->estado,
+                // Fecha clínica del control, no la fecha técnica en que se insertó la semilla.
+                'fecha_control'                          => $r->consultaEndocrinologica?->fecha_consulta?->format('Y-m-d') ?? $r->fecha_ultima_menstruacion?->format('Y-m-d'),
                 'created_at'                            => $r->created_at?->format('Y-m-d H:i'),
                 'updated_at'                            => $r->updated_at?->format('Y-m-d H:i'),
             ]);

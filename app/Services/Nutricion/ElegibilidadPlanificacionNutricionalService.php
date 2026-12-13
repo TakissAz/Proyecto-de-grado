@@ -33,7 +33,7 @@ class ElegibilidadPlanificacionNutricionalService
                 : ($pmosConfirmado ? 'pmos' : ($riConfirmada ? 'resistencia_insulina' : null)),
             'motivo' => $elegible
                 ? 'La paciente cuenta con un diagnóstico endocrinológico confirmado.'
-                : 'La paciente no tiene diagnóstico confirmado de PMOS ni de resistencia a la insulina. Endocrinología debe confirmar al menos uno para habilitar la planificación nutricional.',
+                : 'La paciente no tiene diagnóstico confirmado de SOMP ni de resistencia a la insulina. Endocrinología debe confirmar al menos uno para habilitar la planificación nutricional.',
         ];
     }
 }

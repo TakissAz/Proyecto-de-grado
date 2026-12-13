@@ -32,7 +32,7 @@ class PerfilesEndocrinologicosCompletosSeeder extends Seeder
             ->with(['consultasEndocrinologicas', 'diagnosticosPmos', 'diagnosticosResistenciaInsulina', 'evaluacionesNutricionales'])
             ->orderBy('ci')->get();
 
-        if (! $endocrinologo || $pacientes->count() !== 70) {
+        if (! $endocrinologo || $pacientes->count() !== DatosClinicosNutricionalesRealistasSeeder::TOTAL_PACIENTES) {
             throw new RuntimeException('Primero ejecuta DatosClinicosNutricionalesRealistasSeeder.');
         }
 
@@ -42,7 +42,7 @@ class PerfilesEndocrinologicosCompletosSeeder extends Seeder
             }
         });
 
-        $this->command?->info('Perfiles endocrinológicos: 70 expedientes clínicos completos creados o actualizados.');
+        $this->command?->info('Perfiles endocrinológicos: 85 expedientes clínicos completos creados o actualizados.');
     }
 
     public function completar(int $numero, Paciente $paciente, User $endocrinologo): void
@@ -183,7 +183,7 @@ class PerfilesEndocrinologicosCompletosSeeder extends Seeder
             'foliculos_ovario_izquierdo'=>$morfologia ? 20 + (($numero + 3) % 8) : 8 + (($numero + 2) % 7),
             'morfologia_compatible_pmos'=>$morfologia, 'distribucion_periferica'=>$morfologia,
             'archivo_informe'=>null,
-            'observaciones'=>$morfologia ? 'Morfología ovárica compatible con PMOS.' : 'Ecografía sin morfología poliquística.',
+            'observaciones'=>$morfologia ? 'Morfología ovárica compatible con SOMP.' : 'Ecografía sin morfología poliquística.',
             'estado'=>'registrada', 'deleted_at'=>null,
         ]);
         if ($eco->trashed()) $eco->restore();

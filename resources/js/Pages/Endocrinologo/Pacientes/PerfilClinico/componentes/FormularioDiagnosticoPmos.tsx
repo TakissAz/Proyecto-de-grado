@@ -30,10 +30,10 @@ export default function FormularioDiagnosticoPmos({ abierto, idPaciente, idConsu
         cumple_morfologia_ovarica: existente?.cumple_morfologia_ovarica ?? evaluacion.cumple_morfologia_ovarica,
         total_criterios_rotterdam: existente?.total_criterios_rotterdam ?? evaluacion.total_criterios_rotterdam,
         fenotipo_pmos: normalizarFenotipoRegistro(existente?.fenotipo_pmos ?? propuesta.fenotipo),
-        diagnostico_confirmado: existente?.diagnostico_confirmado ?? propuesta.confirmado,
+        diagnostico_confirmado: existente?.diagnostico_confirmado || propuesta.confirmado,
         diagnosticos_diferenciales_descartados: existente?.diagnosticos_diferenciales_descartados ?? evaluacion.diagnosticos_diferenciales_descartados,
-        severidad_clinica: existente?.severidad_clinica ?? 'no_clasificada',
-        riesgo_metabolico: existente?.riesgo_metabolico ?? 'no_evaluado',
+        severidad_clinica: existente?.severidad_clinica && existente.severidad_clinica !== 'no_clasificada' ? existente.severidad_clinica : propuesta.severidad,
+        riesgo_metabolico: existente?.riesgo_metabolico && existente.riesgo_metabolico !== 'no_evaluado' ? existente.riesgo_metabolico : propuesta.riesgo,
         conclusion_medica: existente?.conclusion_medica ?? propuesta.conclusion,
         recomendaciones_medicas: existente?.recomendaciones_medicas ?? propuesta.recomendaciones,
         id_historia_menstrual: evaluacion.id_historia_menstrual ?? '' as number | string,
@@ -71,6 +71,8 @@ export default function FormularioDiagnosticoPmos({ abierto, idPaciente, idConsu
         setData('id_perfil_androgenico', evaluacion.id_perfil_androgenico ?? '');
         setData('id_diferencial_endocrino', evaluacion.id_diferencial_endocrino ?? '');
         setData('id_ecografia', evaluacion.id_ecografia ?? '');
+        setData('severidad_clinica', propuesta.severidad);
+        setData('riesgo_metabolico', propuesta.riesgo);
     }, [
         abierto, existente, idConsulta, evaluacion.cumple_alteracion_ovulatoria,
         evaluacion.cumple_hiperandrogenismo_clinico, evaluacion.cumple_hiperandrogenismo_bioquimico,
@@ -78,7 +80,7 @@ export default function FormularioDiagnosticoPmos({ abierto, idPaciente, idConsu
         evaluacion.cumple_morfologia_ovarica, evaluacion.total_criterios_rotterdam,
         evaluacion.diagnosticos_diferenciales_descartados, evaluacion.id_historia_menstrual,
         evaluacion.id_historia_hiperandrogenica, evaluacion.id_perfil_androgenico,
-        evaluacion.id_diferencial_endocrino, evaluacion.id_ecografia,
+        evaluacion.id_diferencial_endocrino, evaluacion.id_ecografia, propuesta.severidad, propuesta.riesgo,
     ]);
 
     useEffect(() => {
@@ -104,7 +106,7 @@ export default function FormularioDiagnosticoPmos({ abierto, idPaciente, idConsu
                 <div className="sticky top-0 z-10 flex items-center justify-between rounded-t-2xl border-b border-surface-border bg-surface-card px-6 py-4 dark:border-surface-border-dark dark:bg-surface-card-dark">
                     <div className="flex items-center gap-3">
                         <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-green/15 text-brand-green-dark dark:text-brand-green"><Stethoscope size={18} strokeWidth={1.8} /></div>
-                        <div><h2 className="text-[16px] font-bold text-ink dark:text-ink-dark">{esEdicion ? 'Actualizar diagnóstico PMOS' : 'Registrar diagnóstico PMOS'}</h2><p className="text-[11px] text-ink-muted dark:text-ink-muted-dark">La evidencia clínica se precarga para su revisión profesional.</p></div>
+                        <div><h2 className="text-[16px] font-bold text-ink dark:text-ink-dark">{esEdicion ? 'Actualizar diagnóstico SOMP' : 'Registrar diagnóstico SOMP'}</h2><p className="text-[11px] text-ink-muted dark:text-ink-muted-dark">La evidencia clínica se precarga para su revisión profesional.</p></div>
                     </div>
                     <button type="button" onClick={cerrar} className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-black/[0.05] dark:text-ink-muted-dark dark:hover:bg-white/[0.06]"><X size={18} strokeWidth={1.8} /></button>
                 </div>
@@ -131,8 +133,8 @@ export default function FormularioDiagnosticoPmos({ abierto, idPaciente, idConsu
                     </Seccion>
 
                     <Seccion titulo="Decisión y clasificación" descripcion="Define el diagnóstico final y su estratificación clínica.">
-                        <PropuestaSistema />
-                        <div className="mb-3"><Criterio label="Diagnóstico PMOS confirmado" detalle="Marcar solamente cuando el criterio clínico sea concluyente" checked={data.diagnostico_confirmado} onChange={v => setData('diagnostico_confirmado', v)} destacado /></div>
+                        <PropuestaSistema severidad={propuesta.severidad} riesgo={propuesta.riesgo} fundamentos={propuesta.fundamentos} />
+                        <div className="mb-3"><Criterio label="Diagnóstico SOMP confirmado" detalle="Marcar solamente cuando el criterio clínico sea concluyente" checked={data.diagnostico_confirmado} onChange={v => setData('diagnostico_confirmado', v)} destacado /></div>
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                             <FenotipoAutomatico value={data.fenotipo_pmos} sugerido={fenotipoSugerido} esManual={fenotipoManual} onChange={v => { setFenotipoManual(true); setData('fenotipo_pmos', v); }} onRestablecer={() => { setFenotipoManual(false); setData('fenotipo_pmos', fenotipoSugerido); }} />
                             <Select label="Severidad clínica" value={data.severidad_clinica} onChange={v => setData('severidad_clinica', v as 'no_clasificada' | 'leve' | 'moderada' | 'severa')} opciones={[['no_clasificada', 'No clasificada'], ['leve', 'Leve'], ['moderada', 'Moderada'], ['severa', 'Severa']]} />
@@ -153,21 +155,25 @@ function Seccion({ titulo, descripcion, children }: { titulo: string; descripcio
 function Criterio({ label, detalle, checked, onChange, destacado = false }: { label: string; detalle: string; checked: boolean; onChange: (v: boolean) => void; destacado?: boolean }) { return <label className={`flex cursor-pointer items-start gap-3 rounded-xl border px-4 py-3 transition-colors ${destacado && checked ? 'border-brand-green/35 bg-brand-green/[0.05] dark:bg-brand-green/[0.07]' : 'border-surface-border hover:border-brand-green/30 dark:border-surface-border-dark dark:hover:border-brand-green/30'}`}><input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 rounded border-surface-border text-brand-green focus:ring-brand-green/30 dark:border-surface-border-dark" /><span><span className="block text-[12.5px] font-semibold text-ink dark:text-ink-dark">{label}</span><span className="block text-[10.5px] text-ink-muted dark:text-ink-muted-dark">{detalle}</span></span></label>; }
 function Select({ label, value, onChange, opciones }: { label: string; value: string; onChange: (v: string) => void; opciones: [string, string][] }) { return <label><Etiqueta>{label}</Etiqueta><select className={campo} value={value} onChange={e => onChange(e.target.value)}>{opciones.map(([valor, texto]) => <option key={valor} value={valor}>{texto}</option>)}</select></label>; }
 function Texto({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) { return <label><Etiqueta>{label}</Etiqueta><textarea rows={4} maxLength={3000} className={`${campo} min-h-[104px] resize-y`} value={value} onChange={e => onChange(e.target.value)} /></label>; }
-function PropuestaSistema() { return <div className="mb-3 rounded-xl border border-brand-green/20 bg-brand-green/[0.04] px-4 py-2.5 text-[10.5px] dark:bg-brand-green/[0.07]"><p className="font-semibold text-brand-green-dark dark:text-brand-green">Propuesta inicial del sistema</p><p className="mt-0.5 text-ink-muted dark:text-ink-muted-dark">Los valores se calculan con los registros clínicos disponibles y pueden ser ajustados por el endocrinólogo.</p></div>; }
+function PropuestaSistema({ severidad, riesgo, fundamentos }: { severidad:string; riesgo:string; fundamentos:string[] }) { return <div className="mb-3 rounded-xl border border-brand-green/20 bg-brand-green/[0.04] px-4 py-3 text-[10.5px] dark:bg-brand-green/[0.07]"><p className="font-semibold text-brand-green-dark dark:text-brand-green">Propuesta del sistema con datos actuales</p><p className="mt-0.5 text-ink-muted dark:text-ink-muted-dark">Cuando reúne dos criterios de Rotterdam y los diferenciales están descartados, el sistema propone la confirmación de SOMP.</p><p className="mt-1.5 text-ink-muted dark:text-ink-muted-dark">Severidad sugerida: <b>{etiquetaValor(severidad)}</b> <span className="mx-1">·</span> Riesgo metabólico: <b>{etiquetaValor(riesgo)}</b>.</p>{fundamentos.length > 0 && <p className="mt-1.5 text-ink-muted dark:text-ink-muted-dark">Considera: {fundamentos.join(' · ')}.</p>}<p className="mt-1.5 text-[10px] text-ink-muted dark:text-ink-muted-dark">El endocrinólogo puede ajustar ambos valores con su criterio profesional.</p></div>; }
+function etiquetaValor(valor:string) { return valor.replaceAll('_', ' ').replace(/^./, letra => letra.toUpperCase()); }
 function propuestaPmos(evaluacion: EvaluacionPmosData) {
     const criterios = evaluacion.total_criterios_rotterdam;
     const compatible = evaluacion.diagnostico_sugerido === 'compatible_pmos';
     const conclusion = compatible
-        ? `La evaluación automática identifica ${criterios} criterios de Rotterdam y diagnósticos diferenciales descartados. Hallazgos compatibles con PMOS; requiere validación clínica del endocrinólogo.`
+        ? `La evaluación automática identifica ${criterios} criterios de Rotterdam y diagnósticos diferenciales descartados. Hallazgos compatibles con SOMP; requiere validación clínica del endocrinólogo.`
         : evaluacion.diagnostico_sugerido === 'pendiente_descartar_diferenciales'
-            ? `La evaluación automática identifica ${criterios} criterios de Rotterdam. Se requiere descartar diagnósticos diferenciales antes de confirmar PMOS.`
+            ? `La evaluación automática identifica ${criterios} criterios de Rotterdam. Se requiere descartar diagnósticos diferenciales antes de confirmar SOMP.`
             : evaluacion.diagnostico_sugerido === 'no_compatible'
-                ? 'La evaluación automática no identifica criterios suficientes compatibles con PMOS en los registros disponibles.'
-                : 'La evaluación automática no cuenta con información clínica suficiente para establecer una propuesta diagnóstica de PMOS.';
+                ? 'La evaluación automática no identifica criterios suficientes compatibles con SOMP en los registros disponibles.'
+                : 'La evaluación automática no cuenta con información clínica suficiente para establecer una propuesta diagnóstica de SOMP.';
 
     return {
         confirmado: compatible,
         fenotipo: evaluacion.fenotipo_sugerido ?? 'no_clasificado',
+        severidad: evaluacion.severidad_clinica_sugerida ?? (criterios >= 3 ? 'severa' : criterios >= 2 ? 'moderada' : criterios === 1 ? 'leve' : 'no_clasificada'),
+        riesgo: evaluacion.riesgo_metabolico_sugerido ?? 'no_evaluado',
+        fundamentos: evaluacion.fundamentos_riesgo_metabolico ?? [],
         conclusion,
         recomendaciones: 'Corroborar la información registrada, integrar el contexto clínico de la paciente y definir la conducta de seguimiento correspondiente.',
     };
@@ -195,7 +201,7 @@ function calcularFenotipo(ovulacion: boolean, hiperandrogenismo: boolean, morfol
 function FenotipoAutomatico({ value, sugerido, esManual, onChange, onRestablecer }: { value: string; sugerido: string; esManual: boolean; onChange: (value: string) => void; onRestablecer: () => void }) {
     const opciones: [string, string][] = [['no_clasificado', 'No clasificado'], ['A_clasico_completo', 'A · Clásico completo'], ['B_hiperandrogenico_anovulatorio', 'B · Hiperandrogénico anovulatorio'], ['C_ovulatorio', 'C · Ovulatorio'], ['D_no_hiperandrogenico', 'D · No hiperandrogénico']];
 
-    return <div><Etiqueta>Fenotipo PMOS</Etiqueta><div className="rounded-xl border border-brand-green/20 bg-brand-green/[0.04] p-2 dark:bg-brand-green/[0.07]"><p className="mb-1.5 px-1 text-[10px] font-semibold text-brand-green-dark dark:text-brand-green">{esManual ? 'Ajuste manual del endocrinólogo' : `Calculado por el sistema: ${etiquetaFenotipo(sugerido)}`}</p><select className={campo} value={value} onChange={e => onChange(e.target.value)}>{opciones.map(([valor, texto]) => <option key={valor} value={valor}>{texto}</option>)}</select>{esManual && <button type="button" className="mt-1.5 px-1 text-[10px] font-semibold text-brand-green-dark underline underline-offset-2 dark:text-brand-green" onClick={onRestablecer}>Restablecer sugerencia automática</button>}</div></div>;
+    return <div><Etiqueta>Fenotipo SOMP</Etiqueta><div className="rounded-xl border border-brand-green/20 bg-brand-green/[0.04] p-2 dark:bg-brand-green/[0.07]"><p className="mb-1.5 px-1 text-[10px] font-semibold text-brand-green-dark dark:text-brand-green">{esManual ? 'Ajuste manual del endocrinólogo' : `Calculado por el sistema: ${etiquetaFenotipo(sugerido)}`}</p><select className={campo} value={value} onChange={e => onChange(e.target.value)}>{opciones.map(([valor, texto]) => <option key={valor} value={valor}>{texto}</option>)}</select>{esManual && <button type="button" className="mt-1.5 px-1 text-[10px] font-semibold text-brand-green-dark underline underline-offset-2 dark:text-brand-green" onClick={onRestablecer}>Restablecer sugerencia automática</button>}</div></div>;
 }
 
 function etiquetaFenotipo(fenotipo: string): string {

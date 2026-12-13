@@ -9,7 +9,7 @@ export default function Historial({ paciente, historialPlanes }: Props) {
     return (
         <AuthenticatedLayout header={<h2>Historial de Planes</h2>}>
             <Head title="Historial" />
-            <main className="mx-auto max-w-7xl">
+            <main className="w-full">
                 <HistorialPlanesPaciente historial={historialPlanes} />
             </main>
         </AuthenticatedLayout>

@@ -1,8 +1,7 @@
 import { Link } from '@inertiajs/react';
-import { ClipboardList, SquarePen, CheckCircle2, X, ArrowLeft, Leaf } from 'lucide-react';
+import { ClipboardList, SquarePen, CheckCircle2, X, ArrowLeft } from 'lucide-react';
 import clsx from 'clsx';
 import AvatarPaciente from '@/Components/ui/avatar-paciente';
-import EstadoPill from '@/Components/ui/estado-pill';
 import { Boton, BotonLink } from '@/Components/ui/boton';
 
 interface Props {
@@ -31,12 +30,9 @@ export default function PerfilCabecera({
     return (
         <div className="card-elevated overflow-hidden">
             {/* Cover — gradiente verde con decoración */}
-            <div className="relative h-28 overflow-hidden bg-gradient-to-br from-brand-green/25 via-brand-green/10 to-brand-orange/10 dark:from-brand-green/15 dark:via-brand-green/[0.06] dark:to-brand-orange/[0.06]">
+            <div className="relative h-28 border-b border-brand-orange/15 bg-brand-orange/[0.04] dark:bg-brand-orange/[0.035]">
                 {/* Decoración: círculos difusos */}
-                <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-brand-green/15 blur-2xl" />
-                <div className="absolute left-1/3 -bottom-8 h-28 w-28 rounded-full bg-brand-orange/15 blur-2xl" />
                 {/* Hoja decorativa */}
-                <Leaf size={120} className="absolute -right-4 top-2 text-white/10 dark:text-white/[0.04] rotate-12" />
 
                 {/* Volver */}
                 <Link
@@ -64,9 +60,6 @@ export default function PerfilCabecera({
                             <span>CI: {ci}</span>
                             {edad ? <span>· {edad} años</span> : null}
                             {email ? <span>· {email}</span> : null}
-                        </div>
-                        <div className="mt-2">
-                            <EstadoPill activo={estado === 'activo'} textoActivo="Paciente activa" textoInactivo="Paciente inactiva" />
                         </div>
                     </div>
 

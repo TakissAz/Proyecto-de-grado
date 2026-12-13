@@ -53,7 +53,7 @@ class DiagnosticoPmosController extends Controller
         $evaluacion = $this->service->evaluarCriterios($paciente);
         if (! $this->tieneDatosClinicos($evaluacion)) {
             return back()->withErrors([
-                'diagnostico' => 'Registre al menos un dato clínico o estudio antes de generar un diagnóstico PMOS.',
+                'diagnostico' => 'Registre al menos un dato clínico o estudio antes de generar un diagnóstico SOMP.',
             ]);
         }
 
@@ -64,6 +64,7 @@ class DiagnosticoPmosController extends Controller
         ]);
 
         $validated = $request->validate($this->reglas());
+        $confirmacionProfesional = (bool) ($validated['diagnostico_confirmado'] ?? false);
         $validated['id_consulta_endocrinologica'] = $this->contextoConsulta->resolver(
             $paciente,
             isset($validated['id_consulta_endocrinologica']) ? (int) $validated['id_consulta_endocrinologica'] : null,
@@ -79,9 +80,20 @@ class DiagnosticoPmosController extends Controller
         ] as $campo) {
             $validated[$campo] = $evaluacion[$campo] ?? null;
         }
+        // La primera propuesta siempre se estratifica con los datos clínicos más recientes.
+        // El endocrinólogo puede ajustar los valores después desde la edición clínica.
+        $validated['fenotipo_pmos'] = $this->normalizarFenotipoRegistro($evaluacion['fenotipo_sugerido'] ?? null);
+        $validated['severidad_clinica'] = $evaluacion['severidad_clinica_sugerida'] ?? 'no_clasificada';
+        $validated['riesgo_metabolico'] = $evaluacion['riesgo_metabolico_sugerido'] ?? 'no_evaluado';
+        // El motor confirma automáticamente cuando toda la evidencia está
+        // completa. El endocrinólogo también puede dejar una confirmación
+        // profesional explícita, conservando la advertencia de diferenciales
+        // pendientes en la trazabilidad clínica.
+        $validated['diagnostico_confirmado'] = $confirmacionProfesional
+            || ($evaluacion['diagnostico_sugerido'] ?? null) === 'compatible_pmos';
         $this->service->crear($paciente, $validated);
 
-        return back()->with('success', 'Diagnóstico PMOS registrado correctamente.');
+        return back()->with('success', 'Diagnóstico SOMP registrado correctamente.');
     }
 
     private function tieneDatosClinicos(array $evaluacion): bool
@@ -112,11 +124,13 @@ class DiagnosticoPmosController extends Controller
         $validated = $request->validate($this->reglas());
         $this->service->actualizar($diagnostico, $validated);
 
-        return back()->with('success', 'Diagnóstico PMOS actualizado correctamente.');
+        return back()->with('success', 'Diagnóstico SOMP actualizado correctamente.');
     }
 
     public function actualizarClinico(Request $request, DiagnosticoPmos $diagnostico): JsonResponse
     {
+        $paciente = $diagnostico->paciente;
+        $evaluacionActual = $paciente ? $this->service->evaluarCriterios($paciente) : null;
         $request->merge([
             'fenotipo_pmos' => match ($request->input('fenotipo_pmos')) {
                 'A_clasico_completo' => 'A',
@@ -150,13 +164,24 @@ class DiagnosticoPmosController extends Controller
         $datos['fenotipo_pmos'] ??= 'no_aplica';
         $datos['severidad_clinica'] ??= 'no_clasificada';
         $datos['riesgo_metabolico'] ??= 'no_evaluado';
+        $confirmacionProfesional = (bool) $datos['diagnostico_confirmado'];
+        // La confirmación no depende de que el usuario marque una casilla: el motor
+        // la propone nuevamente con las fuentes clínicas actuales. La decisión
+        // explícita del endocrinólogo se conserva como confirmación profesional.
+        if ($evaluacionActual !== null) {
+            $datos['diagnostico_confirmado'] = $confirmacionProfesional
+                || ($evaluacionActual['diagnostico_sugerido'] ?? null) === 'compatible_pmos';
+        }
+        if (($evaluacionActual['fenotipo_sugerido'] ?? null) !== null) {
+            $datos['fenotipo_pmos'] = $this->normalizarFenotipoRegistro($evaluacionActual['fenotipo_sugerido']);
+        }
 
         $diagnostico->fill($datos);
         $diagnostico->save();
 
         return response()->json([
             'success' => true,
-            'message' => 'Diagnóstico clínico PMOS actualizado correctamente.',
+            'message' => 'Diagnóstico clínico SOMP actualizado correctamente.',
             'data' => $diagnostico->only(array_merge(
                 ['id_diagnostico_pmos'],
                 array_keys($datos)

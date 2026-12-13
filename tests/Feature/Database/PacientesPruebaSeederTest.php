@@ -19,7 +19,7 @@ class PacientesPruebaSeederTest extends TestCase
     public function test_crea_los_ocho_escenarios_clinicos_y_nutricionales_solicitados(): void
     {
         $this->seed(PacientesPruebaSeeder::class);
-        $pacientes = Paciente::query()->where('ci', 'like', 'PRUEBA-PMOS-%')->get();
+        $pacientes = Paciente::query()->where('ci', 'like', 'PRUEBA-SOMP-%')->get();
 
         $this->assertCount(8, $pacientes);
         $this->assertTrue($pacientes->every(fn (Paciente $p): bool => $p->sexo === 'femenino'));

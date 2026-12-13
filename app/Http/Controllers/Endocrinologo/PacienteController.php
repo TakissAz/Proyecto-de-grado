@@ -194,7 +194,7 @@ class PacienteController extends Controller
     {
         $etiquetas = [
             'fecha_diagnostico' => 'Fecha del diagnóstico', 'diagnostico_confirmado' => 'Diagnóstico confirmado',
-            'fenotipo_pmos' => 'Fenotipo PMOS', 'total_criterios_rotterdam' => 'Criterios de Rotterdam',
+            'fenotipo_pmos' => 'Fenotipo SOMP', 'total_criterios_rotterdam' => 'Criterios de Rotterdam',
             'cumple_alteracion_ovulatoria' => 'Alteración ovulatoria', 'cumple_hiperandrogenismo' => 'Hiperandrogenismo',
             'cumple_morfologia_ovarica' => 'Morfología ovárica', 'diagnosticos_diferenciales_descartados' => 'Diferenciales descartados',
             'severidad_clinica' => 'Severidad clínica', 'riesgo_metabolico' => 'Riesgo metabólico',

@@ -48,7 +48,7 @@ export default function Login({
                     <LogIn size={20} strokeWidth={1.8} />
                 </span>
                 <h1 className="text-3xl font-black tracking-[-0.035em] text-ink dark:text-ink-dark sm:text-[34px]">
-                    Bienvenido a Nutrigo
+                    Bienvenido a Almendra Nutrición
                 </h1>
                 <p className="mt-2 text-sm leading-6 text-ink-muted dark:text-ink-muted-dark">
                     Ingresa tus credenciales para continuar con tu atención.

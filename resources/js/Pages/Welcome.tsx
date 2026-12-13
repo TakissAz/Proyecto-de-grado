@@ -194,7 +194,7 @@ export default function Welcome({ canLogin, canRegister }: Props) {
                                 icon={<Brain size={22} />}
                                 tono="verde"
                                 titulo="Salud metabólica"
-                                descripcion="Diagnóstico de PMOS y resistencia a la insulina con apoyo del sistema experto clínico."
+                                descripcion="Diagnóstico de SOMP y resistencia a la insulina con apoyo del sistema experto clínico."
                                 imagen="https://images.unsplash.com/photo-1490645935967-10de6ba17061?auto=format&fit=crop&w=400&q=80"
                             />
                             <ServiceCard
@@ -226,7 +226,7 @@ export default function Welcome({ canLogin, canRegister }: Props) {
                         </div>
 
                         <div className="mt-14 grid gap-6 md:grid-cols-3">
-                            <PlanCard titulo="Endocrinólogo" subtitulo="Diagnóstico clínico" items={['Perfil clínico completo', 'Diagnóstico PMOS y RI', 'Ecografías y laboratorios', 'Sistema experto de apoyo']} />
+                            <PlanCard titulo="Endocrinólogo" subtitulo="Diagnóstico clínico" items={['Perfil clínico completo', 'Diagnóstico SOMP y RI', 'Ecografías y laboratorios', 'Sistema experto de apoyo']} />
                             <PlanCard titulo="Nutricionista" subtitulo="Planificación experta" items={['Planes alimentarios semanales', 'Recomendaciones expertas', 'Seguimiento del paciente', 'Analítica de evolución']} destacado etiqueta="Más completo" />
                             <PlanCard titulo="Paciente" subtitulo="Tu bienestar" items={['Plan alimentario diario', 'Registro de comidas', 'Lista de compras', 'Historial y progreso']} />
                         </div>

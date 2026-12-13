@@ -41,6 +41,7 @@ export const menuEndocrinologo: MenuItem[] = [
     href: '/endocrinologo/dashboard',
     icon: LayoutDashboard,
   },
+  { label: 'Métricas', href: '/endocrinologo/metricas', icon: TrendingUp },
   {
     label: 'Pacientes',
     href: '/endocrinologo/pacientes',
@@ -55,6 +56,7 @@ export const menuEndocrinologo: MenuItem[] = [
 
 export const menuAdministrador: MenuItem[] = [
   { label: 'Dashboard', href: '/admin/dashboard', icon: LayoutDashboard },
+  { label: 'Métricas', href: '/admin/metricas', icon: TrendingUp },
   { label: 'Usuarios', href: '/admin/users', icon: UserCog },
   { label: 'Pacientes', href: '/admin/pacientes', icon: Users },
   { label: 'Auditoría', href: '/admin/auditoria/pacientes', icon: ShieldCheck },
@@ -70,6 +72,7 @@ export const menuNutricionista: MenuItem[] = [
     href: '/nutricionista/dashboard',
     icon: LayoutDashboard,
   },
+  { label: 'Métricas', href: '/nutricionista/metricas', icon: TrendingUp },
   {
     label: 'Pacientes',
     href: '/nutricionista/pacientes',

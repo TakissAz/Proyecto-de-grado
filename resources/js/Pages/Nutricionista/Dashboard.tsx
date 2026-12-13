@@ -4,7 +4,6 @@ import { Head, Link } from '@inertiajs/react';
 import { AlertTriangle, CalendarDays, CheckCircle2, ChevronRight, ClipboardCheck, Clock3, FileClock, HeartPulse, Salad, TrendingUp, UserPlus, Users } from 'lucide-react';
 import clsx from 'clsx';
 import RoleWelcomePreloader from '@/Components/ui/RoleWelcomePreloader';
-import DashboardFiltros from '@/Components/dashboard/DashboardFiltros';
 
 interface Resumen { total_pacientes: number; planes_activos: number; consultas_mes: number; adherencia_promedio: number; planes_por_aprobar: number; seguimientos_por_revisar: number; citas_hoy: number }
 interface Cita { id_cita: number; id_paciente: number; paciente: string; fecha: string; hora: string; tipo_cita: string | null; modalidad: string | null; estado: string }
@@ -21,7 +20,7 @@ export default function Dashboard({ auth, resumen, proximasCitas, derivaciones, 
     return <AuthenticatedLayout title="Panel nutricional">
         <Head title="Panel nutricional" />
         <RoleWelcomePreloader role="nutricionista" userName={auth?.user?.name} userId={auth?.user?.id}/>
-        <main className="mx-auto max-w-7xl space-y-5">
+        <main className="w-full max-w-none space-y-5">
             <Link href="/nutricionista/derivaciones" className="card-elevated flex items-center gap-4 border-brand-green/20 p-4"><Icono icon={UserPlus} color="green"/><div className="flex-1"><p className="text-xs font-bold">Derivaciones desde endocrinología</p><p className="text-[10px] text-ink-muted">{derivaciones.pendientes} pendientes · {derivaciones.en_proceso} en proceso</p></div><span className="text-[10px] font-bold text-brand-green">Ver derivaciones →</span></Link>
             <header className="relative overflow-hidden rounded-2xl border border-surface-border bg-white p-6 shadow-[0_8px_30px_rgba(16,24,20,.04)] dark:border-surface-border-dark dark:bg-[#1c2027] dark:shadow-none">
                 <div className="absolute inset-y-0 left-0 w-1 bg-brand-green" />
@@ -31,21 +30,6 @@ export default function Dashboard({ auth, resumen, proximasCitas, derivaciones, 
                 </div>
             </header>
 
-            <DashboardFiltros
-                routeName="nutricionista.dashboard"
-                filtros={filtros}
-                segmentoClave="estado_plan"
-                segmentoEtiqueta="Estado del plan"
-                opciones={[
-                    { valor: 'sugerido', etiqueta: 'Sugerido' },
-                    { valor: 'en_revision', etiqueta: 'En revisión' },
-                    { valor: 'aprobado', etiqueta: 'Aprobado' },
-                    { valor: 'activo', etiqueta: 'Activo' },
-                    { valor: 'finalizado', etiqueta: 'Finalizado' },
-                    { valor: 'rechazado', etiqueta: 'Rechazado' },
-                ]}
-            />
-
             <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 <Metrica icon={Users} titulo="Pacientes atendidos" valor={resumen.total_pacientes} detalle="Con atención o planificación nutricional" color="green"/>
                 <Metrica icon={Salad} titulo="Planes activos" valor={resumen.planes_activos} detalle={`${resumen.planes_por_aprobar} pendiente${resumen.planes_por_aprobar === 1 ? '' : 's'} de aprobación`} color="orange"/>
@@ -53,7 +37,7 @@ export default function Dashboard({ auth, resumen, proximasCitas, derivaciones, 
                 <Metrica icon={TrendingUp} titulo="Adherencia promedio" valor={`${resumen.adherencia_promedio}%`} detalle="Según registros de comidas" color={resumen.adherencia_promedio >= 70 ? 'green' : 'red'}/>
             </section>
 
-            <section className="grid gap-5 lg:grid-cols-[1.35fr_.65fr]">
+            <section className="grid gap-5 lg:grid-cols-[minmax(0,1.45fr)_minmax(360px,.75fr)]">
                 <article className="rounded-2xl border border-surface-border p-5 dark:border-surface-border-dark">
                     <Titulo icon={CalendarDays} titulo={periodoFiltrado ? 'Consultas del periodo' : 'Próximas consultas'} subtitulo={periodoFiltrado ? 'Agenda incluida en las fechas seleccionadas' : 'Agenda nutricional programada'} href={route('nutricionista.citas.index')}/>
                     {proximasCitas.length ? <div className="mt-4 overflow-hidden rounded-xl border border-surface-border/70 dark:border-surface-border-dark">{proximasCitas.map((cita, i) => <Link key={cita.id_cita} href={route('nutricionista.pacientes.perfil-nutricional', cita.id_paciente)} className={clsx('flex items-center gap-3 p-3.5 transition hover:bg-brand-green/[.025]', i > 0 && 'border-t border-surface-border/70 dark:border-surface-border-dark')}><div className="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-xl bg-info/10 text-info"><span className="text-[10px] font-bold">{cita.hora}</span></div><div className="min-w-0 flex-1"><p className="truncate text-[12px] font-bold text-ink dark:text-ink-dark">{cita.paciente || 'Paciente'}</p><p className="mt-0.5 text-[10px] capitalize text-ink-muted dark:text-ink-muted-dark">{fecha(cita.fecha)} · {etiqueta(cita.tipo_cita)} · {etiqueta(cita.modalidad)}</p></div><span className={clsx('rounded-lg px-2 py-1 text-[9px] font-bold capitalize', cita.estado === 'confirmada' ? 'bg-brand-green/10 text-brand-green' : 'bg-brand-orange/10 text-brand-orange')}>{etiqueta(cita.estado)}</span><ChevronRight size={14} className="text-ink-muted"/></Link>)}</div> : <Vacio icon={CalendarDays} texto="No tienes próximas consultas programadas."/>}

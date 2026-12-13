@@ -37,7 +37,7 @@ class EcografiaController extends Controller
     }
 
     /**
-     * Determina si la morfología es compatible con PMOS según criterios:
+     * Determina si la morfología es compatible con SOMP según criterios:
      * - Volumen ovárico >= 10 mL en al menos un ovario, O
      * - Conteo folicular >= 12 en al menos un ovario (criterio Rotterdam clásico)
      */

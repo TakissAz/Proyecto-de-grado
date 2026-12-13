@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\AuditoriaPacienteController;
 use App\Http\Controllers\Admin\DashboardAdminController;
 use App\Http\Controllers\Admin\LogAccesoController;
+use App\Http\Controllers\Admin\MetricasAdminController;
 use App\Http\Controllers\Admin\ReporteAdministracionPdfController;
 use App\Http\Controllers\Admin\PacienteController as AdminPacienteController;
 use App\Http\Controllers\Admin\RespaldoBaseDatosController;
@@ -19,6 +20,7 @@ use App\Http\Controllers\Endocrinologo\EvaluacionFisicaController;
 use App\Http\Controllers\Endocrinologo\HiperandrogenismoController;
 use App\Http\Controllers\Endocrinologo\HistoriaMenstrualController;
 use App\Http\Controllers\Endocrinologo\LaboratoriosController;
+use App\Http\Controllers\Endocrinologo\MetricasController as EndocrinologoMetricasController;
 use App\Http\Controllers\Endocrinologo\PacienteController as EndocrinologoPacienteController;
 use App\Http\Controllers\Endocrinologo\ReporteAntecedentesPdfController;
 use App\Http\Controllers\Endocrinologo\ReporteDiagnosticoController;
@@ -39,6 +41,7 @@ use App\Http\Controllers\Nutricionista\DisponibilidadHorariaController as Nutric
 use App\Http\Controllers\Nutricionista\PacienteController as NutricionistaPacienteController;
 use App\Http\Controllers\Nutricionista\PerfilNutricionalController;
 use App\Http\Controllers\Nutricionista\PlanAlimentarioController;
+use App\Http\Controllers\Nutricionista\MetricasController as NutricionistaMetricasController;
 use App\Http\Controllers\Nutricionista\ProgresoPacientesController;
 use App\Http\Controllers\Nutricionista\RecetaController as NutricionistaRecetaController;
 use App\Http\Controllers\Nutricionista\RecomendacionNutricionalExpertaController;
@@ -128,6 +131,7 @@ Route::middleware(['auth', 'verified', 'role:administrador'])
     ->name('admin.')
     ->group(function () {
         Route::get('/dashboard', DashboardAdminController::class)->name('dashboard');
+        Route::get('/metricas', MetricasAdminController::class)->name('metricas');
         Route::get('/base-datos', [RespaldoBaseDatosController::class, 'index'])->name('base-datos.index');
         Route::get('/base-datos/respaldo', [RespaldoBaseDatosController::class, 'descargar'])->name('base-datos.respaldo');
         Route::get('/base-datos/respaldos/{respaldo}/descargar', [RespaldoBaseDatosController::class, 'descargarArchivo'])->name('base-datos.respaldos.descargar');
@@ -186,6 +190,7 @@ Route::middleware(['auth', 'role:nutricionista'])
             Route::post('/derivaciones/{derivacion}/atendida', [DerivacionesNutricionalesController::class, 'marcarAtendida'])->name('derivaciones.atendida');
         });
         Route::get('/dashboard', NutricionistaDashboardController::class)->name('dashboard');
+        Route::get('/metricas', NutricionistaMetricasController::class)->name('metricas');
         Route::get('/progreso', ProgresoPacientesController::class)->name('progreso');
         Route::get('/vigencia-planes', VigenciaPlanesController::class)->name('vigencia-planes');
         Route::get('/reportes', ReportesPacientesController::class)->name('reportes.index');
@@ -239,6 +244,8 @@ Route::middleware(['auth', 'role:nutricionista'])
                 ->name('pacientes.reporte-ajuste-siguiente-plan-pdf');
             Route::post('pacientes/{paciente}/retroalimentaciones', [NutricionistaRetroalimentacionController::class, 'store'])
                 ->name('pacientes.retroalimentaciones.store');
+            Route::get('pacientes/{paciente}/retroalimentaciones', [NutricionistaRetroalimentacionController::class, 'index'])
+                ->name('pacientes.retroalimentaciones.index');
             Route::get('pacientes/{paciente}/planes-alimentarios', [PlanAlimentarioController::class, 'index'])->name('planes.index');
             Route::put('pacientes/{paciente}/disponibilidad-horaria', [NutricionistaDisponibilidadHorariaController::class, 'update'])
                 ->name('pacientes.disponibilidad-horaria.update');
@@ -313,6 +320,7 @@ Route::middleware(['auth', 'role:nutricionista'])
         Route::post('reglas-nutricionales', [ReglaNutricionalController::class, 'store'])->name('reglas-nutricionales.store');
         Route::get('reglas-nutricionales/{reglaNutricional}/edit', [ReglaNutricionalController::class, 'edit'])->name('reglas-nutricionales.edit');
         Route::match(['put', 'patch'], 'reglas-nutricionales/{reglaNutricional}', [ReglaNutricionalController::class, 'update'])->name('reglas-nutricionales.update');
+        Route::patch('reglas-nutricionales/{reglaNutricional}/estado', [ReglaNutricionalController::class, 'alternarEstado'])->name('reglas-nutricionales.estado');
 
         // Búsqueda de alimentos (API para autocomplete)
         Route::get('api/alimentos/buscar', AlimentoBusquedaController::class)
@@ -337,6 +345,7 @@ Route::middleware(['auth', 'role:endocrinologo'])
     ->group(function () {
         Route::post('pacientes/{paciente}/derivar-nutricion', [DerivacionNutricionalController::class, 'store'])->middleware('verified')->name('pacientes.derivar-nutricion');
         Route::get('/dashboard', [EndocrinologoDashboardController::class, 'index'])->name('dashboard');
+        Route::get('/metricas', EndocrinologoMetricasController::class)->name('metricas');
 
         Route::get('pacientes', [EndocrinologoPacienteController::class, 'index'])
             ->name('pacientes.index');
@@ -451,7 +460,7 @@ Route::middleware(['auth', 'role:endocrinologo'])
         Route::get('pacientes/{paciente}/ecografia/reporte-pdf', ReporteEcografiaPdfController::class)
             ->name('pacientes.ecografia.reporte-pdf');
 
-        // Diagnóstico PMOS
+        // Diagnóstico SOMP
         Route::post('pacientes/{paciente}/diagnostico-pmos', [DiagnosticoPmosController::class, 'store'])
             ->name('pacientes.diagnostico-pmos.store');
         Route::match(['put', 'patch'], 'pacientes/{paciente}/diagnostico-pmos/{diagnostico}', [DiagnosticoPmosController::class, 'update'])
@@ -530,6 +539,8 @@ Route::middleware(['auth', 'role:paciente'])
         Route::get('/lista-compras/reporte-pdf', ListaComprasPacientePdfController::class)
             ->middleware('verified')->name('lista-compras.reporte-pdf');
         Route::get('/orientacion', [PacienteDashboardController::class, 'orientacion'])->name('orientacion');
+        Route::get('/retroalimentaciones', [PacienteRetroalimentacionController::class, 'index'])
+            ->middleware('verified')->name('retroalimentaciones.index');
         Route::get('/historial', [PacienteDashboardController::class, 'historial'])->name('historial');
         Route::get('/citas', [PacienteDashboardController::class, 'citas'])->name('citas');
         Route::get('/compras', [PacienteDashboardController::class, 'compras'])->name('compras');

@@ -55,9 +55,9 @@ def test_pmos_fenotipo_a_devuelve_trazabilidad_completa() -> None:
 def test_pmos_fenotipo_a_incluye_reglas_activadas() -> None:
     reglas = evaluar_pmos()["trazabilidad"]["reglas_activadas"]
 
-    assert "PMOS-HIPERANDROGENISMO" in reglas
-    assert "PMOS-ROTTERDAM-CONFIRMADO" in reglas
-    assert "PMOS-FENOTIPO-A" in reglas
+    assert "SOMP-HIPERANDROGENISMO" in reglas
+    assert "SOMP-ROTTERDAM-CONFIRMADO" in reglas
+    assert "SOMP-FENOTIPO-A" in reglas
 
 
 def test_pmos_fenotipo_a_confianza_095() -> None:
@@ -69,7 +69,7 @@ def test_pmos_fenotipo_a_confianza_095() -> None:
 def test_pmos_diferenciales_pendientes_activa_regla() -> None:
     trazabilidad = evaluar_pmos(False)["trazabilidad"]
 
-    assert "PMOS-DIFERENCIALES-PENDIENTES" in trazabilidad["reglas_activadas"]
+    assert "SOMP-DIFERENCIALES-PENDIENTES" in trazabilidad["reglas_activadas"]
     assert trazabilidad["confianza_experta"] == 0.60
 
 

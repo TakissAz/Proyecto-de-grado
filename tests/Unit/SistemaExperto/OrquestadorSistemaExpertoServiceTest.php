@@ -85,7 +85,7 @@ class OrquestadorSistemaExpertoServiceTest extends TestCase
 
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage(
-            'No se pudo completar la evaluación experta de PMOS: Microservicio no disponible'
+            'No se pudo completar la evaluación experta de SOMP: Microservicio no disponible'
         );
 
         $this->orquestador($hechos, $zen, $persistencia)
@@ -148,7 +148,7 @@ class OrquestadorSistemaExpertoServiceTest extends TestCase
                 'diagnostico_confirmado' => true,
                 'fenotipo_pmos' => 'A',
                 'total_criterios_rotterdam' => 3,
-                'conclusion' => 'Compatible con PMOS',
+                'conclusion' => 'Compatible con SOMP',
             ],
             'trazabilidad' => $this->trazabilidad(),
         ];

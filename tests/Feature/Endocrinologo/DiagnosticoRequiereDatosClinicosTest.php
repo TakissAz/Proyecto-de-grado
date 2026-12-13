@@ -4,6 +4,14 @@ namespace Tests\Feature\Endocrinologo;
 
 use App\Models\Paciente;
 use App\Models\HistoriaMenstrual;
+use App\Models\EvaluacionFisicaEndocrina;
+use App\Models\ResultadoGlucosaInsulina;
+use App\Models\ResultadoPerfilLipidico;
+use App\Models\AntecedenteEndocrinoMetabolico;
+use App\Models\HistoriaHiperandrogenica;
+use App\Models\ResultadoPerfilAndrogenico;
+use App\Models\ResultadoDiferencialEndocrino;
+use App\Models\EvaluacionEcografica;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\UserRole;
@@ -78,7 +86,82 @@ class DiagnosticoRequiereDatosClinicosTest extends TestCase
         $this->assertDatabaseHas('diagnosticos_pmos', [
             'id_paciente' => $paciente->id_paciente,
             'id_historia_menstrual' => $historia->id_historia_menstrual,
+            'fenotipo_pmos' => 'no_clasificado',
+            'severidad_clinica' => 'leve',
+        ]);
+    }
+
+    public function test_sistema_experto_propone_y_guarda_riesgo_metabolico_con_datos_registrados(): void
+    {
+        [$endocrinologo, $paciente] = $this->crearEndocrinologoYPaciente();
+        $this->actingAs($endocrinologo);
+        $consulta = app(\App\Support\Endocrinologia\ContextoConsultaEndocrinologica::class)->resolver($paciente, null);
+        HistoriaMenstrual::create(['id_consulta_endocrinologica' => $consulta->id_consulta_endocrinologica, 'id_paciente' => $paciente->id_paciente, 'regularidad_ciclo' => 'irregular']);
+        EvaluacionFisicaEndocrina::create(['id_consulta_endocrinologica' => $consulta->id_consulta_endocrinologica, 'id_paciente' => $paciente->id_paciente, 'imc' => 33, 'circunferencia_cintura' => 93, 'estado' => 'registrado']);
+        ResultadoGlucosaInsulina::create(['id_consulta_endocrinologica' => $consulta->id_consulta_endocrinologica, 'id_paciente' => $paciente->id_paciente, 'id_endocrinologo' => $endocrinologo->id, 'fecha_resultado' => now()->toDateString(), 'glucosa_ayunas' => 108, 'homa_ir' => 3.1, 'estado' => 'registrado']);
+        ResultadoPerfilLipidico::create(['id_consulta_endocrinologica' => $consulta->id_consulta_endocrinologica, 'id_paciente' => $paciente->id_paciente, 'id_endocrinologo' => $endocrinologo->id, 'fecha_resultado' => now()->toDateString(), 'trigliceridos' => 185, 'hdl' => 42, 'estado' => 'registrado']);
+        AntecedenteEndocrinoMetabolico::create(['id_consulta_endocrinologica' => $consulta->id_consulta_endocrinologica, 'id_paciente' => $paciente->id_paciente, 'diabetes_familiar' => true, 'estado' => 'registrado']);
+
+        $this->post(route('endocrinologo.pacientes.diagnostico-pmos.store', $paciente), ['fecha_diagnostico' => now('America/La_Paz')->toDateString()])
+            ->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('diagnosticos_pmos', [
+            'id_paciente' => $paciente->id_paciente,
+            'severidad_clinica' => 'leve',
+            'riesgo_metabolico' => 'alto',
+        ]);
+    }
+
+    public function test_sistema_experto_confirma_pmos_cuando_cumple_rotterdam_y_descartes(): void
+    {
+        [$endocrinologo, $paciente] = $this->crearEndocrinologoYPaciente();
+        $this->actingAs($endocrinologo);
+        $consulta = app(\App\Support\Endocrinologia\ContextoConsultaEndocrinologica::class)->resolver($paciente, null);
+        $base = ['id_consulta_endocrinologica' => $consulta->id_consulta_endocrinologica, 'id_paciente' => $paciente->id_paciente];
+
+        HistoriaMenstrual::create($base + ['regularidad_ciclo' => 'irregular']);
+        HistoriaHiperandrogenica::create($base + ['hirsutismo' => true, 'estado' => 'registrado']);
+        ResultadoPerfilAndrogenico::create($base + ['id_endocrinologo' => $endocrinologo->id, 'fecha_resultado' => now()->toDateString(), 'hiperandrogenismo_bioquimico' => false, 'estado' => 'registrado']);
+        ResultadoDiferencialEndocrino::create($base + ['id_endocrinologo' => $endocrinologo->id, 'fecha_resultado' => now()->toDateString(), 'alteracion_tiroidea_descartada' => true, 'hiperprolactinemia_descartada' => true, 'hiperplasia_suprarrenal_descartada' => true, 'cushing_descartado' => true, 'estado' => 'registrado']);
+        EvaluacionEcografica::create($base + ['id_endocrinologo' => $endocrinologo->id, 'fecha_ecografia' => now()->toDateString(), 'morfologia_compatible_pmos' => false, 'estado' => 'registrado']);
+
+        $this->post(route('endocrinologo.pacientes.diagnostico-pmos.store', $paciente), ['fecha_diagnostico' => now('America/La_Paz')->toDateString()])
+            ->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('diagnosticos_pmos', [
+            'id_paciente' => $paciente->id_paciente,
+            'total_criterios_rotterdam' => 2,
             'fenotipo_pmos' => 'B_hiperandrogenico_anovulatorio',
+            'diagnosticos_diferenciales_descartados' => true,
+            'diagnostico_confirmado' => true,
+            'estado' => 'registrado',
+        ]);
+    }
+
+    public function test_endocrinologo_puede_confirmar_profesionalmente_pmos_con_fenotipo_b_y_descartes_pendientes(): void
+    {
+        [$endocrinologo, $paciente] = $this->crearEndocrinologoYPaciente();
+        $this->actingAs($endocrinologo);
+        $consulta = app(\App\Support\Endocrinologia\ContextoConsultaEndocrinologica::class)->resolver($paciente, null);
+        $base = ['id_consulta_endocrinologica' => $consulta->id_consulta_endocrinologica, 'id_paciente' => $paciente->id_paciente];
+
+        HistoriaMenstrual::create($base + ['regularidad_ciclo' => 'irregular']);
+        HistoriaHiperandrogenica::create($base + ['hirsutismo' => true, 'estado' => 'registrado']);
+        ResultadoPerfilAndrogenico::create($base + ['id_endocrinologo' => $endocrinologo->id, 'fecha_resultado' => now()->toDateString(), 'hiperandrogenismo_bioquimico' => false, 'estado' => 'registrado']);
+        EvaluacionEcografica::create($base + ['id_endocrinologo' => $endocrinologo->id, 'fecha_ecografia' => now()->toDateString(), 'morfologia_compatible_pmos' => false, 'estado' => 'registrado']);
+
+        $this->post(route('endocrinologo.pacientes.diagnostico-pmos.store', $paciente), [
+            'fecha_diagnostico' => now('America/La_Paz')->toDateString(),
+            'diagnostico_confirmado' => true,
+            'conclusion_medica' => 'Confirmación profesional con descarte diferencial aún pendiente.',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('diagnosticos_pmos', [
+            'id_paciente' => $paciente->id_paciente,
+            'total_criterios_rotterdam' => 2,
+            'fenotipo_pmos' => 'B_hiperandrogenico_anovulatorio',
+            'diagnosticos_diferenciales_descartados' => false,
+            'diagnostico_confirmado' => true,
         ]);
     }
 

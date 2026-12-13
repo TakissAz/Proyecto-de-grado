@@ -8,8 +8,8 @@ interface IndicacionManual { nombre: string; cantidad: number; unidad: string | 
 export interface ListaCompras { resumen: { total_items: number; total_categorias: number; tiene_indicaciones_manuales: boolean }; categorias: CategoriaCompra[]; indicaciones_manuales: IndicacionManual[] }
 
 const numero = (valor: number) => new Intl.NumberFormat('es-BO', { maximumFractionDigits: 2 }).format(valor);
-const COLORES = ['bg-brand-green', 'bg-brand-orange', 'bg-category-dairy', 'bg-category-fruits', 'bg-info', 'bg-category-others', 'bg-purple-500'];
-const COLORES_TEXT = ['text-brand-green-dark dark:text-brand-green', 'text-brand-orange', 'text-category-dairy', 'text-category-fruits', 'text-info', 'text-category-others', 'text-purple-500'];
+const COLORES = ['bg-brand-green', 'bg-brand-orange', 'bg-brand-patient', 'bg-category-fruits', 'bg-info', 'bg-category-others', 'bg-brand-patient-light'];
+const COLORES_TEXT = ['text-brand-green-dark dark:text-brand-green', 'text-brand-orange', 'text-brand-patient dark:text-brand-patient-light', 'text-category-fruits', 'text-info', 'text-category-others', 'text-brand-patient-light'];
 
 export default function ListaComprasPacienteCard({ lista }: { lista: ListaCompras | null }) {
     const [paginaActual, setPaginaActual] = useState(0);

@@ -11,7 +11,7 @@ export interface PrediccionRiesgoAdherencia {
     fecha_prediccion: string;
     sin_datos: boolean;
     estado_periodo: 'sin_plan' | 'no_iniciado' | 'en_curso' | 'finalizado';
-    datos_utilizados?: { adherencia_promedio?: number; comidas_sin_registro_vencidas?: number; comidas_no_realizadas?: number; comidas_parciales?: number; comidas_reemplazadas?: number; dias_sin_registro?: number };
+    datos_utilizados?: { adherencia_promedio?: number; cumplimiento_plan_actual?: number; comidas_planificadas?: number; comidas_registradas?: number; comidas_pendientes?: number; comidas_sin_registro_vencidas?: number; comidas_no_realizadas?: number; comidas_parciales?: number; comidas_reemplazadas?: number; dias_sin_registro?: number };
     modelo: { tipo: string; nombre: string; version: string; preparado_para: string };
 }
 
@@ -34,11 +34,14 @@ export default function PrediccionRiesgoAdherenciaCard({ prediccionRiesgoAdheren
     const Icon = p.riesgo_baja_adherencia === 'bajo' ? CheckCircle2 : AlertTriangle;
     const porcentaje = Math.round(p.probabilidad_riesgo * 100);
     const datos = p.datos_utilizados;
+    const pendientes = datos?.comidas_pendientes ?? 0;
     const significado = esAlto
         ? 'Existe una concentración importante de señales que podrían dificultar el cumplimiento de esta semana.'
         : esMedio
             ? 'Se detectaron algunas señales que conviene revisar antes de que afecten el resto de la semana.'
-            : 'Las señales disponibles no muestran actualmente un riesgo relevante de baja adherencia.';
+            : pendientes > 0
+                ? `No hay señales negativas confirmadas en los registros enviados. Aún existen ${pendientes} comida(s) pendiente(s), por lo que el cumplimiento del plan sigue en curso.`
+                : 'Las señales disponibles no muestran actualmente un riesgo relevante de baja adherencia.';
 
     return (
         <div className="rounded-xl border border-surface-border bg-gradient-to-br from-transparent to-info/[.025] p-5 dark:border-surface-border-dark">
@@ -74,7 +77,7 @@ export default function PrediccionRiesgoAdherenciaCard({ prediccionRiesgoAdheren
                         <div className="rounded-xl border border-surface-border/70 p-4 dark:border-surface-border-dark/70"><p className="text-[10px] font-bold text-ink dark:text-ink-dark">¿Qué significa este resultado?</p><p className="mt-1.5 text-[11px] leading-relaxed text-ink-muted dark:text-ink-muted-dark">{significado}</p><p className="mt-2 text-[10px] font-semibold text-brand-green-dark dark:text-brand-green">Mientras más cerca de 0%, menor riesgo. Mientras más cerca de 100%, mayor riesgo de incumplimiento.</p><div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-black/[.06] dark:bg-white/[.06]"><div className={clsx('h-full rounded-full',barColor)} style={{width:`${porcentaje}%`}}/></div><div className="mt-2 flex justify-between text-[8px] text-ink-muted"><span>0% · Favorable</span><span>35% · Requiere atención</span><span>65% · Alto</span><span>100% · Crítico</span></div></div>
                     </div>
 
-                    {datos && <div className="mt-4"><div className="mb-2 flex flex-wrap items-end justify-between gap-1"><p className="text-[9.5px] font-bold uppercase tracking-wider text-ink-muted/70 dark:text-ink-muted-dark/70">Datos de la semana considerados</p><p className="text-[9px] text-ink-muted dark:text-ink-muted-dark">La adherencia alta es favorable; los demás datos pueden incrementar el riesgo.</p></div><div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6"><Dato label="Adherencia lograda" valor={`${datos.adherencia_promedio ?? 0}%`}/><Dato label="Sin registrar" valor={datos.comidas_sin_registro_vencidas ?? 0}/><Dato label="No realizadas" valor={datos.comidas_no_realizadas ?? 0}/><Dato label="Parciales" valor={datos.comidas_parciales ?? 0}/><Dato label="Reemplazadas" valor={datos.comidas_reemplazadas ?? 0}/><Dato label="Días sin registro" valor={datos.dias_sin_registro ?? 0}/></div></div>}
+                    {datos && <div className="mt-4"><div className="mb-2 flex flex-wrap items-end justify-between gap-1"><p className="text-[9.5px] font-bold uppercase tracking-wider text-ink-muted/70 dark:text-ink-muted-dark/70">Datos de la semana considerados</p><p className="text-[9px] text-ink-muted dark:text-ink-muted-dark">El cumplimiento se calcula sobre todas las comidas planificadas hasta hoy.</p></div><div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-7"><Dato label="Cumplimiento del plan" valor={`${datos.cumplimiento_plan_actual ?? 0}%`}/><Dato label="Registradas / planificadas" valor={`${datos.comidas_registradas ?? 0}/${datos.comidas_planificadas ?? 0}`}/><Dato label="Pendientes" valor={datos.comidas_pendientes ?? 0}/><Dato label="Sin registrar" valor={datos.comidas_sin_registro_vencidas ?? 0}/><Dato label="No realizadas" valor={datos.comidas_no_realizadas ?? 0}/><Dato label="Parciales" valor={datos.comidas_parciales ?? 0}/><Dato label="Reemplazadas" valor={datos.comidas_reemplazadas ?? 0}/></div></div>}
 
                     {/* Factores */}
                     <div className="mt-4">

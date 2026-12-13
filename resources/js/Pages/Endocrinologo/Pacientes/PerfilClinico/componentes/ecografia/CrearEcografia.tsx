@@ -94,14 +94,14 @@ export default function CrearEcografia({ abierto, idPaciente, idConsulta, onCerr
                                 <div className="relative">
                                     <input type="number" min="0" step="1" placeholder="<12" value={data.foliculos_ovario_derecho} onChange={(e) => setData('foliculos_ovario_derecho', e.target.value)} className="w-full rounded-xl border border-surface-border bg-[#FAF9F6] px-4 py-2.5 text-[13px] text-ink placeholder:text-ink-muted/40 outline-none focus:border-brand-green/50 focus:ring-0 dark:border-surface-border-dark dark:bg-[#20232B] dark:text-ink-dark [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none" />
                                 </div>
-                                <p className="text-[8.5px] text-ink-muted/50 dark:text-ink-muted-dark/50 mt-0.5">≥12 = criterio PMOS</p>
+                                <p className="text-[8.5px] text-ink-muted/50 dark:text-ink-muted-dark/50 mt-0.5">≥12 = criterio SOMP</p>
                             </div>
                             <div>
                                 <p className="text-[10.5px] font-semibold text-ink-muted dark:text-ink-muted-dark mb-1">Folículos ovario izquierdo</p>
                                 <div className="relative">
                                     <input type="number" min="0" step="1" placeholder="<12" value={data.foliculos_ovario_izquierdo} onChange={(e) => setData('foliculos_ovario_izquierdo', e.target.value)} className="w-full rounded-xl border border-surface-border bg-[#FAF9F6] px-4 py-2.5 text-[13px] text-ink placeholder:text-ink-muted/40 outline-none focus:border-brand-green/50 focus:ring-0 dark:border-surface-border-dark dark:bg-[#20232B] dark:text-ink-dark [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none" />
                                 </div>
-                                <p className="text-[8.5px] text-ink-muted/50 dark:text-ink-muted-dark/50 mt-0.5">≥12 = criterio PMOS</p>
+                                <p className="text-[8.5px] text-ink-muted/50 dark:text-ink-muted-dark/50 mt-0.5">≥12 = criterio SOMP</p>
                             </div>
                         </div>
                     </div>
@@ -110,7 +110,7 @@ export default function CrearEcografia({ abierto, idPaciente, idConsulta, onCerr
                     <div>
                         <p className="text-[11.5px] font-semibold text-ink-muted dark:text-ink-muted-dark mb-3">Hallazgos ecográficos</p>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                            <CheckboxItem label="Morfología compatible PMOS" descripcion="Criterio ovárico para diagnóstico PMOS" checked={data.morfologia_compatible_pmos} onChange={(v) => setData('morfologia_compatible_pmos', v)} />
+                            <CheckboxItem label="Morfología compatible SOMP" descripcion="Criterio ovárico para diagnóstico SOMP" checked={data.morfologia_compatible_pmos} onChange={(v) => setData('morfologia_compatible_pmos', v)} />
                             <CheckboxItem label="Distribución periférica" descripcion="Folículos en collar de perlas periférico" checked={data.distribucion_periferica} onChange={(v) => setData('distribucion_periferica', v)} />
                         </div>
                     </div>

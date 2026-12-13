@@ -27,7 +27,7 @@ export default function TarjetaHistoriaMenstrual({ historia, idPaciente, onRegis
                     </div>
                 </div>
                 <p className="text-[12px] text-ink-muted dark:text-ink-muted-dark mb-4 leading-relaxed">
-                    No se ha registrado la historia menstrual. Este dato es necesario para evaluar alteracion ovulatoria en el diagnostico PMOS.
+                    No se ha registrado la historia menstrual. Este dato es necesario para evaluar alteracion ovulatoria en el diagnostico SOMP.
                 </p>
                 <Boton variante="primary" tamano="sm" onClick={onRegistrar}>
                     <Plus size={13} strokeWidth={1.8} /> Registrar historia menstrual

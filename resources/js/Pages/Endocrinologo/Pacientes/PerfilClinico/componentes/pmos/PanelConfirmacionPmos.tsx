@@ -23,7 +23,7 @@ export function PanelConfirmacionPmos({ diagnostico }: Props) {
                     </div>
                     <div>
                         <p className="text-[9.5px] font-semibold uppercase tracking-wider text-ink-muted dark:text-ink-muted-dark">Valoración endocrinológica</p>
-                        <h4 className="text-[14px] font-bold text-ink dark:text-ink-dark">Diagnóstico clínico PMOS</h4>
+                        <h4 className="text-[14px] font-bold text-ink dark:text-ink-dark">Diagnóstico clínico SOMP</h4>
                     </div>
                 </div>
                 <Badge color={diagnostico.diagnostico_confirmado ? 'red' : 'gray'}>

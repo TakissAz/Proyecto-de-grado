@@ -8,10 +8,10 @@ interface Props {
 }
 
 const etiquetas: Record<string, { texto: string; color: 'orange' | 'gray' | 'green' | 'red' }> = {
-    compatible_pmos: { texto: 'Compatible con PMOS', color: 'orange' },
+    compatible_pmos: { texto: 'Compatible con SOMP', color: 'orange' },
     pendiente_descartar_diferenciales: { texto: 'Pendiente descartar diferenciales', color: 'gray' },
     datos_insuficientes: { texto: 'Datos insuficientes', color: 'gray' },
-    no_compatible: { texto: 'No compatible con PMOS', color: 'green' },
+    no_compatible: { texto: 'No compatible con SOMP', color: 'green' },
 };
 
 export function PanelSugerenciaPmos({ evaluacion }: Props) {

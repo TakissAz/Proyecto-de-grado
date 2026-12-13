@@ -42,7 +42,7 @@ export default function CrearDiferenciales({ abierto, idPaciente, idConsulta, on
                         </div>
                         <div>
                             <h2 className="text-[16px] font-bold text-ink dark:text-ink-dark">Diferencial endocrino</h2>
-                            <p className="text-[11px] text-ink-muted dark:text-ink-muted-dark">Descartar diagnósticos diferenciales de PMOS</p>
+                            <p className="text-[11px] text-ink-muted dark:text-ink-muted-dark">Descartar diagnósticos diferenciales de SOMP</p>
                         </div>
                     </div>
                     <button type="button" onClick={handleCerrar} className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted hover:bg-black/[0.05] dark:text-ink-muted-dark dark:hover:bg-white/[0.06]">

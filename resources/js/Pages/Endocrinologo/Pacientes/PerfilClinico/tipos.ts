@@ -37,7 +37,7 @@ export interface SeccionEstado {
     diferencial_endocrino?: number;
     glucosa_insulina?: number;
     perfil_lipidico?: number;
-    // Diagnóstico PMOS
+    // Diagnóstico SOMP
     confirmado?: boolean;
     fenotipo?: string | null;
 }
@@ -280,6 +280,9 @@ export interface EvaluacionPmosData {
     total_criterios_rotterdam: number;
     diagnostico_sugerido: 'compatible_pmos' | 'pendiente_descartar_diferenciales' | 'datos_insuficientes' | 'no_compatible';
     fenotipo_sugerido?: string | null;
+    severidad_clinica_sugerida?: 'no_clasificada' | 'leve' | 'moderada' | 'severa';
+    riesgo_metabolico_sugerido?: 'no_evaluado' | 'bajo' | 'moderado' | 'alto';
+    fundamentos_riesgo_metabolico?: string[];
     alertas_datos_faltantes: string[];
     cambios_pendientes?: string[];
     id_historia_menstrual?: number | null;

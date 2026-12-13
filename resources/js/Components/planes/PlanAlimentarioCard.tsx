@@ -9,7 +9,7 @@ import type { CatalogoAlimento, CatalogoReceta, ComidaPlan, ComponentePlan, DiaP
 import ModalComponentePlan from './ModalComponentePlan';
 import ModalEditarComidaPlan from './ModalEditarComidaPlan';
 
-interface Props { plan: PlanAlimentario | null; recomendacion: RecomendacionNutricionalExperta | null; puedeGenerar: boolean; alimentos: CatalogoAlimento[]; recetas: CatalogoReceta[]; pacienteId?: number; modoDetalle?: boolean; soloPlanificacion?: boolean }
+interface Props { plan: PlanAlimentario | null; recomendacion: RecomendacionNutricionalExperta | null; puedeGenerar: boolean; alimentos: CatalogoAlimento[]; recetas: CatalogoReceta[]; pacienteId?: number; requerimientoActualId?: number | null; modoDetalle?: boolean; soloPlanificacion?: boolean }
 type Accion = (clave: string, fn: () => Promise<unknown>) => void;
 const num = (v: unknown) => Number(v ?? 0);
 const n = (v: unknown) => num(v).toLocaleString('es-BO', { maximumFractionDigits: 2 });
@@ -28,32 +28,39 @@ const manana = () => {
     return `${fecha.getFullYear()}-${String(fecha.getMonth() + 1).padStart(2, '0')}-${String(fecha.getDate()).padStart(2, '0')}`;
 };
 const errorDe = (e: unknown) => { const d = (e as AxiosError<{ message?: string; errors?: Record<string, string[]> }>).response?.data; return Object.values(d?.errors ?? {})[0]?.[0] ?? d?.message ?? 'No se pudo completar la operación.'; };
-export default function PlanAlimentarioCard({ plan, recomendacion, puedeGenerar, alimentos, recetas, pacienteId, modoDetalle = false, soloPlanificacion = false }: Props) {
+export default function PlanAlimentarioCard({ plan, recomendacion, puedeGenerar, alimentos, recetas, pacienteId, requerimientoActualId = null, modoDetalle = false, soloPlanificacion = false }: Props) {
     const [cargando, setCargando] = useState(''), [mensaje, setMensaje] = useState(''), [esError, setEsError] = useState(false), [modalCiclo, setModalCiclo] = useState(false), [modalGenerar, setModalGenerar] = useState(false), [modalManual, setModalManual] = useState(false), [fechaInicio, setFechaInicio] = useState(manana), [fechaNuevo, setFechaNuevo] = useState(''), [observacion, setObservacion] = useState(''), [nombreManual, setNombreManual] = useState('Plan semanal personalizado'), [objetivoManual, setObjetivoManual] = useState('');
     const recargar = () => modoDetalle
         ? router.reload()
-        : router.reload({ only: ['planAlimentarioPrincipal', 'recomendacionExpertaAprobada', 'puedeGenerarPlanSemanal', 'historialPlanes', 'analiticaEvolucion', 'seguimientoPaciente'] });
+        : router.reload({ only: ['planAlimentarioPrincipal', 'recomendacionExperta', 'recomendacionExpertaAprobada', 'estadoActualizacionRecomendacion', 'puedeGenerarPlanSemanal', 'historialPlanes', 'analiticaEvolucion', 'seguimientoPaciente'] });
     const accion: Accion = async (clave, fn) => { setCargando(clave); setMensaje(''); try { await fn(); setEsError(false); recargar() } catch (e) { setEsError(true); setMensaje(errorDe(e)) } finally { setCargando('') } };
-    const recomendacionAprobada = !!recomendacion && ['aprobado', 'validado'].includes(recomendacion.estado_validacion_experta);
-    const puedeGenerarSeguro = puedeGenerar && recomendacionAprobada;
+    const recomendacionDisponible = !!recomendacion && recomendacion.estado_validacion_experta !== 'rechazado';
+    const recomendacionVigente = puedeGenerar && recomendacionDisponible
+        && (!requerimientoActualId || Number(recomendacion?.id_requerimiento_nutricional) === Number(requerimientoActualId));
+    const planDesactualizado = Boolean(plan && requerimientoActualId && Number(plan.id_requerimiento_nutricional) !== Number(requerimientoActualId));
+    const planManualReemplazable = Boolean(plan && !plan.generado_por_sistema_experto && !['finalizado', 'rechazado'].includes(plan.estado_plan));
     const generar = () => {
-        if (!recomendacionAprobada) {
-            setEsError(true);
-            setMensaje('La recomendación nutricional debe aprobarse antes de generar el plan semanal.');
-            setModalGenerar(false);
-            return;
-        }
         accion('generar', async () => {
-            await axios.post(`/nutricionista/recomendaciones-expertas/${recomendacion.id_recomendacion_nutricional_experta}/generar-plan`, {
+            if (!pacienteId) throw new Error('No se pudo identificar al paciente para generar la propuesta experta.');
+            let orientacion = recomendacionVigente ? recomendacion : null;
+            if (!orientacion) {
+                const respuesta = await axios.post<{ data: RecomendacionNutricionalExperta }>(
+                    `/nutricionista/pacientes/${pacienteId}/recomendacion-experta/generar`,
+                    {},
+                    { headers: { Accept: 'application/json' } },
+                );
+                orientacion = respuesta.data.data;
+            }
+            await axios.post(`/nutricionista/recomendaciones-expertas/${orientacion.id_recomendacion_nutricional_experta}/generar-plan`, {
                 fecha_inicio: fechaInicio,
-                reemplazar_plan_id: plan && editable && !plan.generado_por_sistema_experto ? plan.id_plan_alimentario : undefined,
+                reemplazar_plan_id: planDesactualizado || planManualReemplazable ? plan?.id_plan_alimentario : undefined,
             }, { headers: { Accept: 'application/json' } });
             setModalGenerar(false);
         });
     };
     const crearManual = () => accion('manual', async () => {
         if (!pacienteId) throw new Error('No se pudo identificar al paciente.');
-        await axios.post(`/nutricionista/pacientes/${pacienteId}/planes-alimentarios/manual`, { nombre: nombreManual, fecha_inicio: fechaInicio, objetivo_plan: objetivoManual || null }, { headers: { Accept: 'application/json' } });
+        await axios.post(`/nutricionista/pacientes/${pacienteId}/planes-alimentarios/manual`, { nombre: nombreManual, fecha_inicio: fechaInicio, objetivo_plan: objetivoManual || null, reemplazar_plan_id: planDesactualizado ? plan?.id_plan_alimentario : undefined }, { headers: { Accept: 'application/json' } });
         setModalManual(false);
     });
     const cambiarEstado = (estado: 'aprobado' | 'rechazado') => plan && accion(estado, () => axios.patch(`/nutricionista/planes-alimentarios/${plan.id_plan_alimentario}/estado`, { estado_plan: estado }, { headers: { Accept: 'application/json' } }));
@@ -90,10 +97,9 @@ export default function PlanAlimentarioCard({ plan, recomendacion, puedeGenerar,
             {/* Elección del origen del plan */}
             {!plan && (
                 <div className="grid gap-3 md:grid-cols-2">
-                    <div className={clsx('rounded-2xl border p-4', puedeGenerarSeguro ? 'border-brand-green/25 bg-brand-green/[.04]' : 'border-surface-border bg-black/[.015] opacity-70 dark:border-surface-border-dark dark:bg-white/[.02]')}>
-                        <div className="flex items-start gap-3"><div className="rounded-xl bg-brand-green/12 p-2.5 text-brand-green-dark dark:text-brand-green"><Sparkles size={18}/></div><div><h4 className="text-[12.5px] font-bold text-ink dark:text-ink-dark">Usar orientación clínica</h4><p className="mt-1 text-[10px] leading-relaxed text-ink-muted">Crea una propuesta con los datos clínicos ya revisados.</p></div></div>
-                        <button type="button" onClick={() => setModalGenerar(true)} disabled={!puedeGenerarSeguro || !!cargando} className="mt-4 inline-flex h-9 w-full items-center justify-center gap-2 rounded-xl bg-brand-green px-3 text-[10.5px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-35"><Sparkles size={13}/> Generar propuesta</button>
-                        {!puedeGenerarSeguro && <p className="mt-2 text-[9px] text-ink-muted">Requiere una orientación clínica aprobada.</p>}
+                    <div className="rounded-2xl border border-brand-green/25 bg-brand-green/[.04] p-4">
+                        <div className="flex items-start gap-3"><div className="rounded-xl bg-brand-green/12 p-2.5 text-brand-green-dark dark:text-brand-green"><Sparkles size={18}/></div><div><h4 className="text-[12.5px] font-bold text-ink dark:text-ink-dark">Usar orientación clínica</h4><p className="mt-1 text-[10px] leading-relaxed text-ink-muted">Genera la propuesta experta; si la orientación no está vigente, se actualiza con los datos actuales.</p></div></div>
+                        <button type="button" onClick={() => setModalGenerar(true)} disabled={!!cargando} className="mt-4 inline-flex h-9 w-full items-center justify-center gap-2 rounded-xl bg-brand-green px-3 text-[10.5px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-35"><Sparkles size={13}/> Generar propuesta</button>
                     </div>
                     <div className="rounded-2xl border border-info/25 bg-info/[.035] p-4">
                         <div className="flex items-start gap-3"><div className="rounded-xl bg-info/10 p-2.5 text-info"><Pencil size={18}/></div><div><h4 className="text-[12.5px] font-bold text-ink dark:text-ink-dark">Planificación manual</h4><p className="mt-1 text-[10px] leading-relaxed text-ink-muted">Crea los 7 días y completa personalmente recetas, porciones y horarios.</p></div></div>
@@ -105,33 +111,51 @@ export default function PlanAlimentarioCard({ plan, recomendacion, puedeGenerar,
 
             {plan && (
                 <>
+                    {planDesactualizado && (
+                        <section className="rounded-2xl border border-brand-orange/30 bg-brand-orange/[0.055] p-4 dark:bg-brand-orange/[0.07]">
+                            <div className="flex flex-wrap items-start justify-between gap-3">
+                                <div className="flex min-w-0 items-start gap-3">
+                                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-orange/15 text-brand-orange"><AlertTriangle size={18}/></span>
+                                    <div>
+                                        <p className="text-[9.5px] font-semibold uppercase tracking-wider text-brand-orange">Planificación por actualizar</p>
+                                        <h4 className="mt-0.5 text-[12.5px] font-bold text-ink dark:text-ink-dark">Este plan usa un cálculo nutricional anterior</h4>
+                                        <p className="mt-1 max-w-2xl text-[10.5px] leading-relaxed text-ink-muted dark:text-ink-muted-dark">El plan actual se conservará en el historial. Genera una nueva planificación desde cero con las metas actualizadas o crea una estructura manual para completarla a tu criterio.</p>
+                                    </div>
+                                </div>
+                                <div className="flex shrink-0 flex-wrap gap-2">
+                                    <button type="button" onClick={() => setModalManual(true)} disabled={!!cargando || !pacienteId} className="inline-flex h-9 items-center gap-2 rounded-xl border border-info/30 bg-info/10 px-3.5 text-[10.5px] font-bold text-info transition hover:bg-info/15 disabled:opacity-40"><Pencil size={13}/> Crear manual</button>
+                                    <button type="button" onClick={() => setModalGenerar(true)} disabled={!!cargando} className="inline-flex h-9 items-center gap-2 rounded-xl bg-brand-green px-3.5 text-[10.5px] font-bold text-white transition hover:bg-brand-green-dark disabled:cursor-not-allowed disabled:opacity-40"><Sparkles size={13}/> Nueva propuesta</button>
+                                </div>
+                            </div>
+                        </section>
+                    )}
+
                     {/* Origen */}
                     <Origen plan={plan} recomendacion={plan.recomendacion_nutricional_experta ?? recomendacion} />
 
-                    {editable && !plan.generado_por_sistema_experto && (
+                    {planManualReemplazable && !planDesactualizado && (
                         <section className="rounded-2xl border border-brand-green/25 bg-gradient-to-r from-brand-green/[0.08] via-brand-green/[0.035] to-transparent p-4 dark:from-brand-green/[0.1]">
                             <div className="flex flex-wrap items-start justify-between gap-3">
                                 <div className="flex min-w-0 items-start gap-3">
                                     <div className="rounded-xl bg-brand-green/15 p-2.5 text-brand-green-dark dark:text-brand-green"><Sparkles size={18} /></div>
                                     <div>
                                         <p className="text-[9.5px] font-semibold uppercase tracking-wider text-brand-green-dark dark:text-brand-green">Alternativa disponible</p>
-                                        <h4 className="mt-0.5 text-[12.5px] font-bold text-ink dark:text-ink-dark">Crear una propuesta con la orientación clínica</h4>
-                                        <p className="mt-1 max-w-2xl text-[10.5px] leading-relaxed text-ink-muted dark:text-ink-muted-dark">Se prepararán los 7 días para tu revisión. El borrador manual se conservará en el historial.</p>
+                                        <h4 className="mt-0.5 text-[12.5px] font-bold text-ink dark:text-ink-dark">Integrar una propuesta del sistema experto</h4>
+                                        <p className="mt-1 max-w-2xl text-[10.5px] leading-relaxed text-ink-muted dark:text-ink-muted-dark">Puedes pasar de esta planificación manual a una propuesta automática con las mismas metas vigentes. Tu versión manual se conservará en el historial.</p>
                                     </div>
                                 </div>
-                                <button type="button" onClick={() => setModalGenerar(true)} disabled={!puedeGenerarSeguro || !!cargando}
+                                <button type="button" onClick={() => setModalGenerar(true)} disabled={!!cargando}
                                     className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-xl bg-brand-green px-3.5 text-[10.5px] font-bold text-white transition hover:bg-brand-green-dark disabled:cursor-not-allowed disabled:opacity-40">
-                                    <Sparkles size={13} /> Crear propuesta
+                                    <Sparkles size={13} /> Generar propuesta
                                 </button>
                             </div>
-                            {!puedeGenerarSeguro && <p className="mt-3 rounded-lg bg-black/[0.035] px-3 py-2 text-[9.5px] text-ink-muted dark:bg-white/[0.04] dark:text-ink-muted-dark">Primero aprueba la orientación en la etapa <b>Cálculo</b>; después podrás crear la propuesta desde aquí.</p>}
                         </section>
                     )}
 
                     {/* Datos del plan */}
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         <DatoItem label="Periodo de aplicación" valor={`${fechaLegible(plan.fecha_inicio)} — ${fechaLegible(plan.fecha_fin)}`} secundario={`${plan.duracion_dias || 7} días de planificación`} icono={<CalendarDays size={15} />} />
-                        <DatoItem label="Energía por día" valor={`${n(num(plan.calorias_totales) / Math.max(plan.duracion_dias || 7, 1))} kcal`} secundario={`${n(plan.calorias_totales)} kcal en toda la semana`} destacar icono={<Sparkles size={15} />} />
+                        <DatoItem label="Energía objetivo por día" valor={`${n(plan.calorias_objetivo)} kcal`} secundario={`Planificado: ${n(num(plan.calorias_totales) / Math.max(plan.duracion_dias || 7, 1))} kcal/día · ${n(plan.calorias_totales)} kcal en total`} destacar icono={<Sparkles size={15} />} />
                     </div>
 
                     {/* Balance semanal */}

@@ -107,7 +107,7 @@ export default function FormularioEcografia({ abierto, idPaciente, idConsulta, e
 
                     {compatiblePreview ? (
                         <div className="alert alert-warning text-xs py-2">
-                            Morfología compatible con PMOS (se confirma en backend)
+                            Morfología compatible con SOMP (se confirma en backend)
                         </div>
                     ) : null}
 

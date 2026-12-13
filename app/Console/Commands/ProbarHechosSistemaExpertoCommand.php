@@ -17,9 +17,9 @@ class ProbarHechosSistemaExpertoCommand extends Command
     {
         $pmos = DiagnosticoPmos::query()->first();
         if ($pmos === null) {
-            $this->warn('PMOS: no existe un diagnóstico para construir hechos.');
+            $this->warn('SOMP: no existe un diagnóstico para construir hechos.');
         } else {
-            $this->line("PMOS (id={$pmos->getKey()}):");
+            $this->line("SOMP (id={$pmos->getKey()}):");
             $this->line($this->json($servicio->construirHechosPmos($pmos)));
         }
 

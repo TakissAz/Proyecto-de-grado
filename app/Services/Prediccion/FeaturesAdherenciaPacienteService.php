@@ -39,6 +39,20 @@ class FeaturesAdherenciaPacienteService
             ? $this->comidasVencidasSinRegistro($plan, $comidas)
             : collect();
         $adherencia = $this->adherencia($comidas, $vencidas->count());
+        $comidasPlanificadas = $plan && $estadoPeriodo !== 'no_iniciado'
+            ? $plan->dias->filter(fn ($dia) => ! $dia->fecha || $dia->fecha->lte($hoy))->flatMap->comidas
+            : collect();
+        $puntosPlanificados = $comidas->sum(fn ($s) => match ($s->estado_cumplimiento) {
+            'completada' => 1,
+            'parcial' => $s->porcentaje_consumido !== null ? $s->porcentaje_consumido / 100 : .5,
+            'reemplazada' => .5,
+            default => 0,
+        });
+        $registradas = $comidas->where('estado_cumplimiento', '!=', 'pendiente')->count();
+        $cumplimientoPlanActual = $comidasPlanificadas->isNotEmpty()
+            ? round($puntosPlanificados / $comidasPlanificadas->count() * 100, 1)
+            : 0.0;
+        $comidasPendientes = max(0, $comidasPlanificadas->count() - $registradas - $vencidas->count());
         $porTipo = collect(self::TIPOS)->mapWithKeys(function (string $tipo) use ($comidas, $vencidas) {
             $registros = $comidas->filter(fn ($item) => $item->comidaPlanAlimentario?->tipo_comida === $tipo);
             return [$tipo => $this->adherencia($registros, $vencidas->where('tipo_comida', $tipo)->count())];
@@ -48,6 +62,10 @@ class FeaturesAdherenciaPacienteService
 
         return [
             'adherencia_promedio' => $adherencia,
+            'cumplimiento_plan_actual' => $cumplimientoPlanActual,
+            'comidas_planificadas' => $comidasPlanificadas->count(),
+            'comidas_registradas' => $registradas,
+            'comidas_pendientes' => $comidasPendientes,
             'adherencia_desayuno' => $porTipo['desayuno'],
             'adherencia_almuerzo' => $porTipo['almuerzo'],
             'adherencia_merienda' => $porTipo['merienda'],

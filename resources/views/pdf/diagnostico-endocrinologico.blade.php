@@ -25,7 +25,7 @@
 </head>
 <body>
     <div class="header">
-        <div class="system">Sistema de apoyo clínico PMOS</div>
+        <div class="system">Sistema de apoyo clínico SOMP</div>
         <h1>Informe de Diagnóstico Endocrinológico</h1>
         <div class="muted">Generado: {{ $fechaGeneracion->format('d/m/Y H:i') }}</div>
     </div>
@@ -50,7 +50,7 @@
         <tr><th>Perfil androgénico</th><td>{{ $perfilAndrogenico ? 'Registrado' : 'No registrado' }}</td><th>Ecografía</th><td>{{ $ecografia ? 'Registrada' : 'No registrada' }}</td></tr>
     </table>
 
-    <h2>Diagnóstico PMOS</h2>
+    <h2>Diagnóstico SOMP</h2>
     @if($pmos)
         <table>
             <tr><th>Estado</th><td>{{ $pmos->estado }}</td><th>Confirmado</th><td>{{ $pmos->diagnostico_confirmado ? 'Sí' : 'No' }}</td></tr>
@@ -61,9 +61,9 @@
             <tr><th>Conclusión médica</th><td colspan="3">{{ $pmos->conclusion_medica ?: 'Sin conclusión registrada' }}</td></tr>
             <tr><th>Recomendaciones</th><td colspan="3">{{ $pmos->recomendaciones_medicas ?: 'Sin recomendaciones registradas' }}</td></tr>
         </table>
-        <h3>Justificación PMOS</h3>
-        <p>El diagnóstico se considera {{ $pmos->diagnostico_confirmado ? 'compatible' : 'no confirmado' }} con PMOS porque se cumplen {{ $pmos->total_criterios_rotterdam }} de 3 criterios de Rotterdam. {{ $pmos->diagnosticos_diferenciales_descartados ? 'Los diagnósticos diferenciales constan como descartados.' : 'Los diagnósticos diferenciales no constan como completamente descartados.' }} {{ $pmos->diagnostico_confirmado ? 'El patrón fue clasificado como fenotipo '.$pmos->fenotipo_pmos.'.' : '' }}</p>
-    @else <p class="empty">No existe diagnóstico PMOS registrado.</p> @endif
+        <h3>Justificación SOMP</h3>
+        <p>El diagnóstico se considera {{ $pmos->diagnostico_confirmado ? 'compatible' : 'no confirmado' }} con SOMP porque se cumplen {{ $pmos->total_criterios_rotterdam }} de 3 criterios de Rotterdam. {{ $pmos->diagnosticos_diferenciales_descartados ? 'Los diagnósticos diferenciales constan como descartados.' : 'Los diagnósticos diferenciales no constan como completamente descartados.' }} {{ $pmos->diagnostico_confirmado ? 'El patrón fue clasificado como fenotipo '.$pmos->fenotipo_pmos.'.' : '' }}</p>
+    @else <p class="empty">No existe diagnóstico SOMP registrado.</p> @endif
 
     <h2>Diagnóstico de Resistencia a la Insulina</h2>
     @if($ri)
@@ -84,16 +84,16 @@
     <h2>Resultado del sistema experto</h2>
     <table>
         <tr><th>Motor utilizado</th><td colspan="3">ZEN Engine</td></tr>
-        <tr><th>Confianza PMOS</th><td>{{ $pmos?->confianza_experta ?? 'N/D' }}</td><th>Versión PMOS</th><td>{{ $pmos?->version_motor_experto ?? 'N/D' }}</td></tr>
-        <tr><th>Reglas PMOS</th><td colspan="3">@forelse($pmos?->reglas_activadas ?? [] as $regla)<span class="tag">{{ $regla }}</span>@empty N/D @endforelse</td></tr>
-        <tr><th>Explicación PMOS</th><td colspan="3">{{ count($explicacionPmos) ? implode(' ', $explicacionPmos) : 'N/D' }}</td></tr>
+        <tr><th>Confianza SOMP</th><td>{{ $pmos?->confianza_experta ?? 'N/D' }}</td><th>Versión SOMP</th><td>{{ $pmos?->version_motor_experto ?? 'N/D' }}</td></tr>
+        <tr><th>Reglas SOMP</th><td colspan="3">@forelse($pmos?->reglas_activadas ?? [] as $regla)<span class="tag">{{ $regla }}</span>@empty N/D @endforelse</td></tr>
+        <tr><th>Explicación SOMP</th><td colspan="3">{{ count($explicacionPmos) ? implode(' ', $explicacionPmos) : 'N/D' }}</td></tr>
         <tr><th>Confianza RI</th><td>{{ $ri?->confianza_experta ?? 'N/D' }}</td><th>Versión RI</th><td>{{ $ri?->version_motor_experto ?? 'N/D' }}</td></tr>
         <tr><th>Reglas RI</th><td colspan="3">@forelse($ri?->reglas_activadas ?? [] as $regla)<span class="tag">{{ $regla }}</span>@empty N/D @endforelse</td></tr>
         <tr><th>Explicación RI</th><td colspan="3">{{ count($explicacionRi) ? implode(' ', $explicacionRi) : 'N/D' }}</td></tr>
     </table>
 
     <h2>Validación médica</h2>
-    @foreach(['PMOS' => $pmos, 'Resistencia a la insulina' => $ri] as $nombre => $diagnostico)
+    @foreach(['SOMP' => $pmos, 'Resistencia a la insulina' => $ri] as $nombre => $diagnostico)
         <h3>{{ $nombre }}</h3>
         @if($diagnostico)
             <table>

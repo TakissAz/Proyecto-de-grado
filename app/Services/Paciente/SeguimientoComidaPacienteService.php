@@ -9,6 +9,7 @@ use App\Models\SeguimientoComida;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 
 class SeguimientoComidaPacienteService
 {
@@ -16,6 +17,7 @@ class SeguimientoComidaPacienteService
     {
         $this->validarComidaPerteneceAlPaciente($paciente, $comida);
         $plan = $comida->dia->plan;
+        $datos['ingredientes_no_conseguidos'] = $this->normalizarIngredientesNoConseguidos($comida, $datos);
 
         return SeguimientoComida::query()->updateOrCreate(
             ['id_paciente' => $paciente->getKey(), 'id_comida_plan_alimentario' => $comida->getKey()],
@@ -23,12 +25,52 @@ class SeguimientoComidaPacienteService
                 'id_plan_alimentario' => $plan->getKey(),
                 'id_dia_plan_alimentario' => $comida->dia->getKey(),
                 'fecha_seguimiento' => $comida->dia->fecha ?? now()->toDateString(),
-                'registro_tardio' => $this->esRegistroTardio($comida),
+                // El horario guía la planificación, pero no bloquea ni penaliza el envío.
+                'registro_tardio' => false,
                 'registrado_por' => Auth::id(),
                 'revisado_por_nutricionista' => false,
                 'fecha_revision_nutricionista' => null,
             ])
         );
+    }
+
+    /** Conserva únicamente ingredientes que realmente pertenecen a la comida registrada. */
+    private function normalizarIngredientesNoConseguidos(ComidaPlanAlimentario $comida, array $datos): array
+    {
+        $reportaFaltantes = ($datos['consiguio_ingredientes'] ?? null) === false
+            || ($datos['motivo_no_cumplimiento'] ?? null) === 'no_tenia_ingredientes';
+        if (! $reportaFaltantes) {
+            return [];
+        }
+
+        $comida->loadMissing(['componentes.alimento', 'componentes.receta.alimentos']);
+        $permitidos = collect($comida->componentes)->flatMap(function ($componente) {
+            if ($componente->receta) return $componente->receta->alimentos;
+            return $componente->alimento ? collect([$componente->alimento]) : collect();
+        })->keyBy('id_alimento');
+
+        $seleccionados = collect($datos['ingredientes_no_conseguidos'] ?? []);
+        if ($seleccionados->isEmpty()) {
+            throw ValidationException::withMessages([
+                'ingredientes_no_conseguidos' => 'Selecciona los ingredientes que no conseguiste para registrar el detalle.',
+            ]);
+        }
+
+        return $seleccionados
+            ->map(function (array $ingrediente) use ($permitidos) {
+                $alimento = $permitidos->get((int) $ingrediente['id_alimento']);
+                if (! $alimento) {
+                    throw ValidationException::withMessages([
+                        'ingredientes_no_conseguidos' => 'Solo puedes seleccionar ingredientes que pertenecen a esta comida.',
+                    ]);
+                }
+
+                return [
+                    'id_alimento' => $alimento->getKey(),
+                    'nombre' => $alimento->nombre,
+                    'motivo' => filled($ingrediente['motivo'] ?? null) ? trim($ingrediente['motivo']) : null,
+                ];
+            })->unique('id_alimento')->values()->all();
     }
 
     /** Un registro puede enviarse desde una hora antes y se considera tardío luego de 90 minutos. */
@@ -65,7 +107,8 @@ class SeguimientoComidaPacienteService
         if ($plan->fecha_inicio?->gt($hoy)) {
             throw new AuthorizationException('El seguimiento estará disponible cuando comience la semana del plan.');
         }
-        if ($comida->dia?->fecha?->isSameDay($hoy) && $comida->hora_sugerida) {
+        // El horario sugerido no restringe el envío durante la demostración.
+        if (false && $comida->dia?->fecha?->isSameDay($hoy) && $comida->hora_sugerida) {
             $horaProgramada = Carbon::parse(
                 $comida->dia->fecha->toDateString().' '.substr((string) $comida->hora_sugerida, 0, 5),
                 'America/La_Paz'

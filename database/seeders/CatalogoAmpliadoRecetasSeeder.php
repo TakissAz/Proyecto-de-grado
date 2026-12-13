@@ -21,10 +21,34 @@ class CatalogoAmpliadoRecetasSeeder extends Seeder
             }
 
             foreach ($this->recetas() as $datos) {
+                $this->guardarReceta($datos, $alimentos);
+            }
+
+            // El catálogo se completa hasta 500 recetas activas. Las propuestas
+            // mantienen ingredientes disponibles en el sistema y cantidades que
+            // permiten recalcular sus aportes, no son títulos de relleno.
+            $faltantes = max(0, 500 - Receta::query()->where('estado', 'activo')->count());
+            foreach (array_slice($this->recetasDemostracion(), 0, $faltantes) as $datos) {
+                $this->guardarReceta($datos, $alimentos);
+            }
+
+            $this->mejorarPresentacionCatalogo();
+        });
+
+        $this->command?->info('Catálogo ampliado: 500 recetas nutricionales disponibles para planificación.');
+    }
+
+    private function guardarReceta(array $datos, $alimentos): void
+    {
                 $ingredientes = $datos['ingredientes'];
                 unset($datos['ingredientes']);
                 $datos['imagen_url'] = $this->imagenes()[$datos['nombre']]
-                    ?? '/images/recetas/receta-saludable-portada.png';
+                    ?? $this->imagenPorTiempo($datos['tipo_comida'], $datos['nombre']);
+                $datos['preparacion'] = $this->preparacionDetallada(
+                    $datos['nombre'],
+                    $datos['tipo_comida'],
+                    $ingredientes,
+                );
                 $receta = Receta::withTrashed()->updateOrCreate(['nombre' => $datos['nombre']], $datos + [
                     'porciones' => 1, 'estado' => 'activo',
                     'preparacion' => 'Lavar y medir los ingredientes. Cocinar con el método indicado, controlar la porción y servir.',
@@ -49,10 +73,114 @@ class CatalogoAmpliadoRecetasSeeder extends Seeder
                 }
                 $receta->recetaAlimentos()->whereNotIn('id_receta_alimento', $vigentes)->delete();
                 $receta->recalcularTotales();
-            }
-        });
+    }
 
-        $this->command?->info('Catálogo ampliado: mínimo 70 alimentos y 70 recetas reales disponibles.');
+    private function mejorarPresentacionCatalogo(): void
+    {
+        Receta::query()
+            ->where('estado', 'activo')
+            ->with('recetaAlimentos.alimento')
+            ->orderBy('id_receta')
+            ->eachById(function (Receta $receta): void {
+                $ingredientes = $receta->recetaAlimentos
+                    ->map(fn (RecetaAlimento $ingrediente): array => [
+                        $ingrediente->alimento?->nombre ?? 'Ingrediente registrado',
+                        (float) $ingrediente->cantidad,
+                        $ingrediente->unidad,
+                    ])
+                    ->all();
+
+                $imagen = $receta->imagen_url;
+                if (! $imagen || $imagen === '/images/recetas/receta-saludable-portada.png') {
+                    $imagen = $this->imagenPorTiempo($receta->tipo_comida, $receta->nombre);
+                }
+
+                $receta->forceFill([
+                    'imagen_url' => $imagen,
+                    'preparacion' => $this->preparacionDetallada($receta->nombre, $receta->tipo_comida, $ingredientes),
+                ])->saveQuietly();
+            }, 100, 'id_receta');
+    }
+
+    private function imagenPorTiempo(string $tipoComida, string $nombre): string
+    {
+        $imagenes = [
+            'desayuno' => [
+                '/images/recetas/desayuno-avena-chia-frutos-rojos.png',
+                '/images/recetas/desayuno-omelette-espinaca-tomate.png',
+                '/images/recetas/desayuno-tostada-palta-huevo.png',
+                '/images/recetas/desayuno-yogur-avena-linaza.png',
+                '/images/recetas/porridge-amaranto-pera.png',
+                '/images/recetas/bowl-yogur-arandanos.png',
+            ],
+            'almuerzo' => [
+                '/images/recetas/almuerzo-pollo-quinua-ensalada.png',
+                '/images/recetas/almuerzo-pescado-camote-verduras.png',
+                '/images/recetas/almuerzo-carne-verduras-arroz-integral.png',
+                '/images/recetas/almuerzo-ensalada-lentejas-verduras.png',
+                '/images/recetas/trucha-cebada-vainitas.png',
+                '/images/recetas/bowl-poroto-quinua.png',
+            ],
+            'merienda' => [
+                '/images/recetas/merienda-yogur-chia.png',
+                '/images/recetas/merienda-manzana-nueces.png',
+                '/images/recetas/merienda-frutilla-yogur.png',
+                '/images/recetas/merienda-papaya-linaza.png',
+                '/images/recetas/merienda-tostada-palta.png',
+                '/images/recetas/merienda-batido-leche-cacao.png',
+            ],
+            'cena' => [
+                '/images/recetas/cena-ensalada-pollo-palta.png',
+                '/images/recetas/cena-sopa-verduras-huevo.png',
+                '/images/recetas/cena-pescado-verduras-vapor.png',
+                '/images/recetas/cena-crema-zapallo-pollo.png',
+                '/images/recetas/cena-omelette-verduras.png',
+                '/images/recetas/cena-sopa-lentejas.png',
+            ],
+        ];
+
+        $opciones = $imagenes[$tipoComida] ?? ['/images/recetas/receta-saludable-portada.png'];
+
+        return $opciones[abs(crc32($nombre)) % count($opciones)];
+    }
+
+    /** @param array<int, array{0:string, 1:float|int, 2:string}> $ingredientes */
+    private function preparacionDetallada(string $nombre, string $tipoComida, array $ingredientes): string
+    {
+        $medidas = collect($ingredientes)
+            ->map(function (array $ingrediente): string {
+                [$alimento, $cantidad, $unidad] = $ingrediente;
+                $cantidadVisible = fmod((float) $cantidad, 1.0) === 0.0
+                    ? (string) (int) $cantidad
+                    : rtrim(rtrim(number_format((float) $cantidad, 2, ',', ''), '0'), ',');
+
+                return "{$cantidadVisible} {$unidad} de {$alimento}";
+            })
+            ->implode(', ');
+        $nombreMin = mb_strtolower($nombre);
+        $pasos = [
+            '1. Lávate las manos, lava las frutas y verduras, y utiliza utensilios limpios.',
+            "2. Mide una porción individual: {$medidas}.",
+        ];
+
+        if (str_contains($nombreMin, 'sopa') || str_contains($nombreMin, 'crema') || str_contains($nombreMin, 'guiso')) {
+            $pasos[] = '3. Cocina las verduras con agua hasta que estén suaves. Incorpora los ingredientes que requieran cocción y deja hervir a fuego bajo hasta integrar los sabores.';
+        } elseif (str_contains($nombreMin, 'ensalada') || str_contains($nombreMin, 'bowl')) {
+            $pasos[] = '3. Cocina previamente la proteína, cereal o legumbre cuando corresponda. Mezcla con las verduras y la fruta ya cortadas, sin exceder la porción indicada.';
+        } elseif (str_contains($nombreMin, 'tostada') || str_contains($nombreMin, 'tortilla') || str_contains($nombreMin, 'omelette')) {
+            $pasos[] = '3. Cocina la preparación en sartén antiadherente o tuesta el pan. Si lleva huevo o proteína cruda, verifica que esté completamente cocida.';
+        } elseif (str_contains($nombreMin, 'avena') || str_contains($nombreMin, 'porridge')) {
+            $pasos[] = '3. Cocina la avena con el líquido indicado a fuego bajo, removiendo hasta obtener una textura suave. Agrega la fruta y semillas al momento de servir.';
+        } elseif (str_contains($nombreMin, 'batido') || str_contains($nombreMin, 'smoothie')) {
+            $pasos[] = '3. Licúa los ingredientes líquidos y sólidos hasta obtener una mezcla uniforme. No añadas azúcar ni jarabes.';
+        } else {
+            $pasos[] = '3. Cocina, calienta o combina los ingredientes según corresponda, usando el método más sencillo y sin añadir azúcar ni frituras.';
+        }
+
+        $pasos[] = '4. Sirve inmediatamente en un plato o recipiente individual y respeta la cantidad planificada.';
+        $pasos[] = "5. Consume esta preparación como {$tipoComida}; si necesitas un ajuste, regístralo para que nutrición pueda revisarlo.";
+
+        return implode("\n", $pasos);
     }
 
     private function alimentos(): array
@@ -159,5 +287,217 @@ class CatalogoAmpliadoRecetasSeeder extends Seeder
             $r('Pescado al vapor con puré de coliflor','cena',[$i('Pescado',130),$i('Coliflor',190),$i('Acelga',60)]),
             $r('Crema de calabacín con huevo pochado','cena',[$i('Calabacín',220),$i('Huevo',1,'unidad'),$i('Cebolla',30),$i('Aceite de oliva',3,'ml')]),
         ];
+    }
+
+    /**
+     * Banco de preparaciones para demostración. Se construye a partir de
+     * alimentos ya registrados y conserva tiempos de comida, porciones y
+     * preparaciones entendibles para la planificación nutricional.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function recetasDemostracion(): array
+    {
+        $recetas = [];
+        $agregar = function (string $nombre, string $tipo, array $ingredientes, int $minutos, string $descripcion, string $preparacion) use (&$recetas): void {
+            $recetas[$nombre] = [
+                'nombre' => $nombre,
+                'tipo_comida' => $tipo,
+                'descripcion' => $descripcion,
+                'tiempo_preparacion_minutos' => $minutos,
+                'porciones' => 1,
+                'preparacion' => $preparacion,
+                'observaciones' => 'Preparación de demostración. Ajustar porciones y restricciones con criterio profesional.',
+                'ingredientes' => $ingredientes,
+            ];
+        };
+        $g = fn (string $nombre, float $cantidad): array => [$nombre, $cantidad, 'g'];
+        $ml = fn (string $nombre, float $cantidad): array => [$nombre, $cantidad, 'ml'];
+        $unidad = fn (string $nombre, float $cantidad): array => [$nombre, $cantidad, 'unidad'];
+
+        $frutas = [
+            'Frutilla' => 130, 'Papaya' => 160, 'Manzana' => 140, 'Pera' => 140,
+            'Durazno' => 150, 'Mandarina' => 160, 'Kiwi' => 110, 'Piña' => 150,
+            'Plátano' => 75, 'Arándano' => 100,
+        ];
+        $semillas = ['Chía' => 10, 'Linaza' => 10, 'Sésamo' => 8, 'Semilla de calabaza' => 12];
+
+        foreach ($frutas as $fruta => $cantidadFruta) {
+            foreach ($semillas as $semilla => $cantidadSemilla) {
+                $agregar(
+                    "Avena tibia con {$fruta} y {$semilla}",
+                    'desayuno',
+                    [$g('Avena', 42), $ml('Leche descremada', 180), $g($fruta, $cantidadFruta), $g($semilla, $cantidadSemilla), $g('Canela', 2)],
+                    15,
+                    "Avena cocida con {$fruta} fresca y {$semilla}.",
+                    'Cocinar la avena con leche descremada y canela. Servir con la fruta lavada y la semilla por encima.'
+                );
+                $agregar(
+                    "Bowl de yogur con {$fruta} y {$semilla}",
+                    'desayuno',
+                    [$g('Yogur natural sin azúcar', 180), $g($fruta, $cantidadFruta), $g($semilla, $cantidadSemilla), $g('Avena', 25)],
+                    8,
+                    "Bowl de yogur natural, {$fruta} y {$semilla}.",
+                    'Mezclar el yogur con la avena. Agregar la fruta en trozos y terminar con la semilla.'
+                );
+            }
+        }
+
+        $desayunosSalados = [
+            ['Huevo', 2, 'unidad'], ['Clara de huevo', 150, 'g'], ['Pavo', 70, 'g'],
+            ['Queso fresco bajo en grasa', 55, 'g'], ['Tofu', 120, 'g'],
+        ];
+        $verduras = ['Espinaca' => 60, 'Tomate' => 70, 'Champiñón' => 75, 'Calabacín' => 85, 'Pimentón' => 55, 'Acelga' => 65];
+        foreach ($desayunosSalados as [$proteina, $cantidadProteina, $unidadProteina]) {
+            foreach ($verduras as $verdura => $cantidadVerdura) {
+                $ingredienteProteina = $unidadProteina === 'unidad' ? $unidad($proteina, $cantidadProteina) : $g($proteina, $cantidadProteina);
+                $agregar(
+                    "Tostada integral de {$proteina} con {$verdura}",
+                    'desayuno',
+                    [$g('Pan integral', 60), $ingredienteProteina, $g($verdura, $cantidadVerdura), $g('Tomate', 35), $ml('Aceite de oliva', 3)],
+                    12,
+                    "Tostada integral con {$proteina} y {$verdura}.",
+                    'Tostar el pan. Cocinar o calentar la proteína con la verdura y servir sobre el pan.'
+                );
+            }
+        }
+
+        $proteinas = ['Pollo' => 135, 'Pavo' => 135, 'Pescado' => 145, 'Trucha' => 145, 'Atún' => 115, 'Carne magra' => 130, 'Tofu' => 155];
+        $acompanamientos = ['Quinua' => 145, 'Arroz integral' => 155, 'Cebada' => 150, 'Fideo integral' => 150, 'Papa' => 170, 'Camote' => 175];
+        $vegetalesPlato = ['Brócoli' => 100, 'Vainita' => 105, 'Coliflor' => 130, 'Calabacín' => 110, 'Acelga' => 90, 'Repollo morado' => 85];
+        foreach ($proteinas as $proteina => $cantidadProteina) {
+            foreach ($acompanamientos as $acompanamiento => $cantidadAcompanamiento) {
+                $vegetal = array_key_first($vegetalesPlato);
+                $cantidadVegetal = $vegetalesPlato[$vegetal];
+                $agregar(
+                    "{$proteina} a la plancha con {$acompanamiento} y {$vegetal}",
+                    'almuerzo',
+                    [$g($proteina, $cantidadProteina), $g($acompanamiento, $cantidadAcompanamiento), $g($vegetal, $cantidadVegetal), $g('Tomate', 60), $ml('Aceite de oliva', 5)],
+                    30,
+                    "Plato principal de {$proteina}, {$acompanamiento} y verduras.",
+                    'Cocinar la proteína a la plancha. Calentar el acompañamiento y servir con las verduras y aceite de oliva medido.'
+                );
+                $vegetalesPlato = array_merge(array_slice($vegetalesPlato, 1, null, true), [$vegetal => $cantidadVegetal]);
+            }
+        }
+
+        $legumbres = ['Lentejas' => 175, 'Garbanzos' => 170, 'Poroto negro' => 165, 'Arveja' => 170];
+        foreach ($legumbres as $legumbre => $cantidadLegumbre) {
+            foreach (['Quinua' => 120, 'Arroz integral' => 130, 'Cebada' => 130, 'Papa' => 145, 'Camote' => 145] as $acompanamiento => $cantidadAcompanamiento) {
+                $agregar(
+                    "Bowl de {$legumbre} con {$acompanamiento} y verduras",
+                    'almuerzo',
+                    [$g($legumbre, $cantidadLegumbre), $g($acompanamiento, $cantidadAcompanamiento), $g('Espinaca', 60), $g('Tomate', 65), $g('Pepino', 55), $ml('Aceite de oliva', 5)],
+                    25,
+                    "Bowl de legumbres con {$acompanamiento} y verduras frescas.",
+                    'Combinar la legumbre y el acompañamiento cocidos. Añadir las verduras lavadas y condimentar con el aceite medido.'
+                );
+            }
+        }
+
+        foreach ($frutas as $fruta => $cantidadFruta) {
+            foreach (['Almendras' => 18, 'Nueces' => 16, 'Mantequilla de maní sin azúcar' => 15, 'Yogur natural sin azúcar' => 130, 'Yogur sin lactosa natural' => 130, 'Queso fresco bajo en grasa' => 40] as $acompanante => $cantidadAcompanante) {
+                $agregar(
+                    "{$fruta} con {$acompanante}",
+                    'merienda',
+                    [$g($fruta, $cantidadFruta), $g($acompanante, $cantidadAcompanante)],
+                    5,
+                    "Merienda de {$fruta} con {$acompanante} en porción individual.",
+                    'Lavar y cortar la fruta si corresponde. Servir con el acompañante medido.'
+                );
+            }
+        }
+        foreach ($semillas as $semilla => $cantidadSemilla) {
+            foreach (['Yogur natural sin azúcar' => 170, 'Yogur sin lactosa natural' => 170, 'Bebida de almendra sin azúcar' => 220] as $base => $cantidadBase) {
+                $ingredienteBase = $base === 'Bebida de almendra sin azúcar' ? $ml($base, $cantidadBase) : $g($base, $cantidadBase);
+                $agregar(
+                    "{$base} con {$semilla} y canela",
+                    'merienda',
+                    [$ingredienteBase, $g($semilla, $cantidadSemilla), $g('Canela', 1), $g('Avena', 18)],
+                    6,
+                    "Merienda simple con {$base}, {$semilla} y avena.",
+                    'Mezclar los ingredientes y servir frío. En bebida, licuar hasta integrar.'
+                );
+            }
+        }
+
+        foreach ($proteinas as $proteina => $cantidadProteina) {
+            foreach (['Brócoli' => 120, 'Coliflor' => 150, 'Calabacín' => 150, 'Acelga' => 100, 'Vainita' => 115, 'Zapallo' => 200] as $verdura => $cantidadVerdura) {
+                $agregar(
+                    "Cena de {$proteina} con {$verdura} y ensalada fresca",
+                    'cena',
+                    [$g($proteina, min($cantidadProteina, 130)), $g($verdura, $cantidadVerdura), $g('Lechuga', 55), $g('Tomate', 60), $g('Pepino', 50), $ml('Aceite de oliva', 4)],
+                    25,
+                    "Cena ligera de {$proteina} con {$verdura} y ensalada.",
+                    'Cocinar la proteína y la verdura al horno, vapor o plancha. Servir con la ensalada fresca y el aceite medido.'
+                );
+            }
+        }
+        foreach ($legumbres as $legumbre => $cantidadLegumbre) {
+            foreach (['Zapallo' => 180, 'Acelga' => 80, 'Coliflor' => 140, 'Calabacín' => 150, 'Zanahoria' => 85] as $verdura => $cantidadVerdura) {
+                $agregar(
+                    "Sopa ligera de {$legumbre} y {$verdura}",
+                    'cena',
+                    [$g($legumbre, min($cantidadLegumbre, 150)), $g($verdura, $cantidadVerdura), $g('Cebolla', 35), $g('Tomate', 50), $ml('Aceite de oliva', 3)],
+                    35,
+                    "Sopa casera de {$legumbre} con {$verdura}.",
+                    'Cocinar los vegetales con agua hasta ablandar. Incorporar la legumbre cocida y servir caliente.'
+                );
+            }
+        }
+
+        foreach ($proteinas as $proteina => $cantidadProteina) {
+            foreach (['Brócoli' => 100, 'Vainita' => 100, 'Coliflor' => 120, 'Calabacín' => 120, 'Repollo morado' => 75, 'Rúcula' => 55] as $verdura => $cantidadVerdura) {
+                $agregar(
+                    "Ensalada templada de {$proteina} con {$verdura}",
+                    'almuerzo',
+                    [$g($proteina, min($cantidadProteina, 125)), $g($verdura, $cantidadVerdura), $g('Quinua', 115), $g('Tomate', 60), $g('Pepino', 50), $ml('Aceite de oliva', 5)],
+                    22,
+                    "Ensalada templada de {$proteina}, quinua y {$verdura}.",
+                    'Cocinar la proteína y la quinua. Mezclar tibias con las verduras lavadas y aliñar con aceite de oliva medido.'
+                );
+            }
+        }
+
+        foreach ($legumbres as $legumbre => $cantidadLegumbre) {
+            foreach (['Quinua' => 115, 'Arroz integral' => 125, 'Cebada' => 125, 'Papa' => 135, 'Camote' => 135] as $acompanamiento => $cantidadAcompanamiento) {
+                $agregar(
+                    "Guiso casero de {$legumbre} con {$acompanamiento}",
+                    'almuerzo',
+                    [$g($legumbre, min($cantidadLegumbre, 160)), $g($acompanamiento, $cantidadAcompanamiento), $g('Zanahoria', 65), $g('Tomate', 70), $g('Cebolla', 35), $g('Espinaca', 45), $ml('Aceite de oliva', 4)],
+                    35,
+                    "Guiso de {$legumbre} con {$acompanamiento} y verduras.",
+                    'Sofreír suavemente las verduras con el aceite medido. Añadir la legumbre y el acompañamiento cocidos, integrar y servir.'
+                );
+            }
+        }
+
+        foreach ($proteinas as $proteina => $cantidadProteina) {
+            foreach (['Brócoli' => 100, 'Vainita' => 105, 'Coliflor' => 125, 'Calabacín' => 125, 'Acelga' => 80, 'Pimentón' => 65] as $verdura => $cantidadVerdura) {
+                $agregar(
+                    "Salteado de {$proteina} con {$verdura} y arroz integral",
+                    'cena',
+                    [$g($proteina, min($cantidadProteina, 120)), $g('Arroz integral', 105), $g($verdura, $cantidadVerdura), $g('Cebolla', 30), $ml('Aceite de oliva', 4)],
+                    25,
+                    "Salteado nocturno de {$proteina}, {$verdura} y arroz integral.",
+                    'Cocinar la proteína y las verduras a fuego medio con el aceite medido. Incorporar el arroz integral cocido y servir.'
+                );
+            }
+        }
+
+        foreach (['Pollo' => 100, 'Pavo' => 100, 'Pescado' => 110, 'Tofu' => 120] as $proteina => $cantidadProteina) {
+            foreach (['Zapallo' => 220, 'Coliflor' => 210, 'Calabacín' => 220, 'Brócoli' => 180, 'Acelga' => 140] as $verdura => $cantidadVerdura) {
+                $agregar(
+                    "Crema de {$verdura} con {$proteina}",
+                    'cena',
+                    [$g($verdura, $cantidadVerdura), $g($proteina, $cantidadProteina), $g('Cebolla', 30), $ml('Leche descremada', 80), $ml('Aceite de oliva', 3)],
+                    30,
+                    "Crema de {$verdura} con {$proteina} en porción individual.",
+                    'Cocinar la verdura y cebolla hasta ablandar, licuar con leche descremada y servir con la proteína cocida.'
+                );
+            }
+        }
+
+        return array_values($recetas);
     }
 }

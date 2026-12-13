@@ -31,7 +31,7 @@ class ContextoAjustePlanService
         }
 
         $bien = collect(); $evitar = collect(); $alimentosEvitar = collect();
-        $ingredientesNo = collect(); $dificiles = collect(); $problematicas = collect();
+        $ingredientesNo = collect(); $ingredientesNoSinDetalle = collect(); $dificiles = collect(); $problematicas = collect();
         foreach ($seguimientos as $s) {
             $comida = $s->comidaPlanAlimentario;
             foreach ($comida?->componentes ?? [] as $componente) {
@@ -52,10 +52,6 @@ class ContextoAjustePlanService
                     $evitar->push($this->datoReceta($receta, implode(' ', $motivos), ($s->desea_repetir === false && $molestiaRelevante)));
                 }
                 $ingredientes = $receta?->alimentos ?? collect(array_filter([$componente->alimento]));
-                if ($s->consiguio_ingredientes === false || $s->motivo_no_cumplimiento === 'no_tenia_ingredientes') {
-                    $ingredientes->each(fn ($a) => $ingredientesNo->push(['id_alimento' => $a->getKey(), 'nombre' => $a->nombre, 'motivo' => 'Ingrediente no conseguido.']));
-                    if ($nombre) $problematicas->push($nombre);
-                }
                 if ($s->dificultad_preparacion === 'dificil' && $receta) {
                     $dificiles->push($this->datoReceta($receta, 'Preparación reportada como difícil.'));
                     $problematicas->push($nombre);
@@ -64,6 +60,28 @@ class ContextoAjustePlanService
                     $ingredientes->each(fn ($a) => $alimentosEvitar->push(['id_alimento' => $a->getKey(), 'nombre' => $a->nombre, 'motivo' => 'Revisar tolerancia; no constituye una alergia.']));
                     if ($nombre) $problematicas->push($nombre);
                 }
+            }
+
+            $reportaFaltantes = $s->consiguio_ingredientes === false || $s->motivo_no_cumplimiento === 'no_tenia_ingredientes';
+            $faltantesDetallados = collect($s->ingredientes_no_conseguidos ?? []);
+            if ($faltantesDetallados->isNotEmpty()) {
+                $faltantesDetallados->each(function (array $ingrediente) use ($ingredientesNo, $s, $comida) {
+                    $ingredientesNo->push([
+                        'id_alimento' => (int) $ingrediente['id_alimento'],
+                        'nombre' => $ingrediente['nombre'] ?? 'Ingrediente sin nombre',
+                        'motivo' => $ingrediente['motivo'] ?? 'Ingrediente no conseguido.',
+                        'fecha' => $s->fecha_seguimiento?->format('Y-m-d'),
+                        'comida' => $comida?->tipo_comida,
+                    ]);
+                });
+            } elseif ($reportaFaltantes) {
+                // Los registros antiguos conservan su aviso sin asumir qué alimento faltó.
+                $ingredientesNoSinDetalle->push([
+                    'nombre' => $comida?->nombre_comida ?? ucfirst((string) $comida?->tipo_comida) ?? 'Comida registrada',
+                    'motivo' => 'La paciente indicó que faltaron ingredientes, sin especificar cuáles.',
+                    'fecha' => $s->fecha_seguimiento?->format('Y-m-d'),
+                    'comida' => $comida?->tipo_comida,
+                ]);
             }
         }
 
@@ -95,7 +113,9 @@ class ContextoAjustePlanService
             'recetas_bien_aceptadas' => $this->unicos($bien, 'id_receta'), 'recetas_a_evitar' => $this->unicos($evitar, 'id_receta'),
             'alimentos_a_evitar' => $this->unicos($alimentosEvitar, 'id_alimento'),
             'preparaciones_problematicas' => $problematicas->filter()->unique()->values()->all(),
-            'tipos_comida_problematicos' => $tipos, 'ingredientes_no_conseguidos' => $this->unicos($ingredientesNo, 'id_alimento'),
+            'tipos_comida_problematicos' => $tipos,
+            'ingredientes_no_conseguidos' => $ingredientesNo->unique(fn (array $item) => implode('|', [$item['id_alimento'], $item['fecha'] ?? '', $item['comida'] ?? '']))->values()->all(),
+            'ingredientes_no_conseguidos_sin_detalle' => $ingredientesNoSinDetalle->unique(fn (array $item) => implode('|', [$item['fecha'] ?? '', $item['comida'] ?? '', $item['nombre']]))->values()->all(),
             'recetas_dificiles' => $this->unicos($dificiles, 'id_receta'), 'necesita_mas_saciedad' => $saciedad,
             'hambre_nocturna_frecuente' => (bool) ($indicadores['hambre_nocturna_frecuente'] ?? false),
             'ansiedad_comida_frecuente' => (bool) ($indicadores['ansiedad_comida_frecuente'] ?? false),
@@ -116,7 +136,7 @@ class ContextoAjustePlanService
         return [
             'estado_periodo'=>$estado, 'id_plan_considerado'=>$plan?->getKey(), 'nombre_plan_considerado'=>$plan?->nombre,
             'recetas_bien_aceptadas'=>[], 'recetas_a_evitar'=>[], 'alimentos_a_evitar'=>[], 'preparaciones_problematicas'=>[],
-            'tipos_comida_problematicos'=>[], 'ingredientes_no_conseguidos'=>[], 'recetas_dificiles'=>[], 'necesita_mas_saciedad'=>[],
+            'tipos_comida_problematicos'=>[], 'ingredientes_no_conseguidos'=>[], 'ingredientes_no_conseguidos_sin_detalle'=>[], 'recetas_dificiles'=>[], 'necesita_mas_saciedad'=>[],
             'hambre_nocturna_frecuente'=>false, 'ansiedad_comida_frecuente'=>false, 'antojos_dulces_frecuentes'=>false,
             'hinchazon_frecuente'=>false, 'baja_energia_frecuente'=>false, 'sueno_deficiente_frecuente'=>false, 'actividad_fisica_baja'=>false,
             'recomendaciones_nutricionista'=>[], 'banderas_profesionales'=>['aumentar_saciedad'=>false,'mas_proteina'=>false,'mas_fibra'=>false,'menos_dulce'=>false,'simplificar_preparacion'=>false],
@@ -133,6 +153,7 @@ class ContextoAjustePlanService
             count($c['recetas_bien_aceptadas']) ? count($c['recetas_bien_aceptadas']).' receta(s) favorecida(s) por buena aceptación.' : null,
             count($c['recetas_a_evitar']) ? count($c['recetas_a_evitar']).' receta(s) marcadas para evitar o revisar.' : null,
             count($c['ingredientes_no_conseguidos']) ? 'Se consideró la disponibilidad de ingredientes.' : null,
+            count($c['ingredientes_no_conseguidos_sin_detalle'] ?? []) ? 'Hay registros antiguos sin detalle por ingrediente.' : null,
             count($c['necesita_mas_saciedad']) ? 'Se detectaron tiempos de comida que necesitan mayor saciedad.' : null,
             count($c['recomendaciones_nutricionista']) ? 'Se incorporaron recomendaciones profesionales recientes.' : null,
         ]));

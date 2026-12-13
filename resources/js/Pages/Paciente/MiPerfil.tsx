@@ -60,9 +60,9 @@ function Campo({
 
 const inputClass = `w-full rounded-xl border border-surface-border bg-black/[0.015] px-3.5 py-2.5 text-[13px]
     text-ink outline-none transition placeholder:text-ink-muted/40
-    focus:border-category-dairy/50 focus:ring-2 focus:ring-category-dairy/10
+    focus:border-brand-patient/50 focus:ring-2 focus:ring-brand-patient/10
     dark:border-surface-border-dark dark:bg-white/[0.03] dark:text-ink-dark
-    dark:focus:border-category-dairy/40`;
+    dark:focus:border-brand-patient/40`;
 
 export default function MiPerfil({ perfil }: { perfil: Perfil }) {
     const form = useForm<{
@@ -94,8 +94,7 @@ export default function MiPerfil({ perfil }: { perfil: Perfil }) {
 
                 {/* ══ BANNER DE PERFIL ══════════════════════════════════ */}
                 <section className="card-elevated overflow-hidden">
-                    {/* Degradado lila */}
-                    <div className="h-28 bg-gradient-to-r from-category-dairy/20 via-category-dairy/8 to-transparent" />
+                    <div className="h-28 bg-brand-patient/[0.08] dark:bg-brand-patient/[0.07]" />
 
                     <div className="-mt-14 flex flex-wrap items-end gap-5 px-6 pb-6">
                         {/* Avatar con badge */}
@@ -112,7 +111,7 @@ export default function MiPerfil({ perfil }: { perfil: Perfil }) {
                                     {perfil.name}
                                 </p>
                                 <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[9.5px] font-bold capitalize
-                                    border-category-dairy/30 bg-category-dairy/[0.08] text-category-dairy`}>
+                                    border-brand-patient/30 bg-brand-patient/[0.08] text-brand-patient dark:text-brand-patient-light`}>
                                     <BadgeCheck size={10} strokeWidth={2} />
                                     {perfil.estado_cuenta ?? 'activa'}
                                 </span>
@@ -124,7 +123,7 @@ export default function MiPerfil({ perfil }: { perfil: Perfil }) {
                         <div className="flex items-center gap-4 pb-1">
                             {perfil.edad && (
                                 <div className="text-center">
-                                    <p className="text-[18px] font-black text-category-dairy leading-none">{perfil.edad}</p>
+                                    <p className="text-[18px] font-black text-brand-patient dark:text-brand-patient-light leading-none">{perfil.edad}</p>
                                     <p className="text-[9px] font-semibold uppercase tracking-wider text-ink-muted dark:text-ink-muted-dark">años</p>
                                 </div>
                             )}
@@ -145,8 +144,8 @@ export default function MiPerfil({ perfil }: { perfil: Perfil }) {
                     <section className="card-elevated p-6 space-y-5">
                         <div>
                             <h3 className="text-[15px] font-bold text-ink dark:text-ink-dark flex items-center gap-2">
-                                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-category-dairy/15">
-                                    <User size={13} strokeWidth={2} className="text-category-dairy" />
+                                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-patient/15">
+                                    <User size={13} strokeWidth={2} className="text-brand-patient dark:text-brand-patient-light" />
                                 </span>
                                 Datos personales
                             </h3>
@@ -240,8 +239,8 @@ export default function MiPerfil({ perfil }: { perfil: Perfil }) {
                     <div className="space-y-4">
                         <section className="card-elevated p-5 space-y-4">
                             <div className="flex items-center gap-3">
-                                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-category-dairy/15">
-                                    <Camera size={14} strokeWidth={2} className="text-category-dairy" />
+                                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-patient/15">
+                                    <Camera size={14} strokeWidth={2} className="text-brand-patient dark:text-brand-patient-light" />
                                 </span>
                                 <div>
                                     <h3 className="text-[13px] font-bold text-ink dark:text-ink-dark">Foto de perfil</h3>
@@ -268,9 +267,9 @@ export default function MiPerfil({ perfil }: { perfil: Perfil }) {
                             </div>
 
                             {/* Input de archivo */}
-                            <label className="flex flex-col items-center gap-2 cursor-pointer rounded-xl border-2 border-dashed border-category-dairy/30 bg-category-dairy/[0.04] px-4 py-5 transition hover:border-category-dairy/50 hover:bg-category-dairy/[0.07] dark:bg-category-dairy/[0.03]">
-                                <ImagePlus size={20} strokeWidth={1.8} className="text-category-dairy/70" />
-                                <span className="text-[11px] font-semibold text-category-dairy">
+                            <label className="flex flex-col items-center gap-2 cursor-pointer rounded-xl border-2 border-dashed border-brand-patient/30 bg-brand-patient/[0.04] px-4 py-5 transition hover:border-brand-patient/50 hover:bg-brand-patient/[0.07] dark:bg-brand-patient/[0.03]">
+                                <ImagePlus size={20} strokeWidth={1.8} className="text-brand-patient/70 dark:text-brand-patient-light/70" />
+                                <span className="text-[11px] font-semibold text-brand-patient dark:text-brand-patient-light">
                                     {form.data.avatar ? form.data.avatar.name : 'Seleccionar imagen'}
                                 </span>
                                 <span className="text-[9.5px] text-ink-muted dark:text-ink-muted-dark">
@@ -299,7 +298,7 @@ export default function MiPerfil({ perfil }: { perfil: Perfil }) {
                             <button
                                 type="submit"
                                 disabled={form.processing}
-                                className="flex w-full items-center justify-center gap-2 rounded-xl bg-category-dairy px-5 py-2.5 text-[13px] font-bold text-white shadow-sm shadow-category-dairy/20 transition hover:-translate-y-0.5 hover:opacity-90 disabled:opacity-60"
+                                className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-patient px-5 py-2.5 text-[13px] font-bold text-white shadow-sm shadow-brand-patient/20 transition hover:-translate-y-0.5 hover:opacity-90 disabled:opacity-60"
                             >
                                 <Save size={14} strokeWidth={2} />
                                 {form.processing ? 'Guardando...' : 'Guardar cambios'}

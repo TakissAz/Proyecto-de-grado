@@ -41,14 +41,6 @@ class SeguimientoPacienteNutricionistaService
         $vencidas = $this->idsComidasVencidasSinRegistro($plan);
         $resumen['sin_registro_vencidas'] = $vencidas->count();
         $resumen['pendientes'] = max(0, $resumen['pendientes'] - $vencidas->count());
-        $evaluables = ($resumen['registradas'] ?? 0) + $vencidas->count();
-        $puntos = $plan->seguimientosComidas->sum(fn ($registro) => match ($registro->estado_cumplimiento) {
-            'completada' => 1,
-            'parcial' => $registro->porcentaje_consumido !== null ? $registro->porcentaje_consumido / 100 : .5,
-            'reemplazada' => .5,
-            default => 0,
-        });
-        $resumen['porcentaje_adherencia'] = $evaluables > 0 ? round($puntos / $evaluables * 100, 1) : 0;
         if ($estadoPeriodo === 'en_curso' && ($resumen['registradas'] ?? 0) === 0 && $vencidas->isEmpty()) $estadoPeriodo = 'sin_registros';
 
         return [
@@ -112,19 +104,10 @@ class SeguimientoPacienteNutricionistaService
             $idsTipo = $plan->dias->flatMap->comidas->where('tipo_comida', $tipo)->pluck('id_comida_plan_alimentario');
             $sinRegistro = $vencidas->intersect($idsTipo)->count();
             $registradas = $datos['completadas'] + $datos['parciales'] + $datos['no_realizadas'] + $datos['reemplazadas'];
-            $evaluables = $registradas + $sinRegistro;
-            $registrosTipo = $plan->seguimientosComidas->whereIn('id_comida_plan_alimentario', $idsTipo);
-            $puntos = $registrosTipo->sum(fn ($registro) => match ($registro->estado_cumplimiento) {
-                'completada' => 1,
-                'parcial' => $registro->porcentaje_consumido !== null ? $registro->porcentaje_consumido / 100 : .5,
-                'reemplazada' => .5,
-                default => 0,
-            });
             $datos['registradas'] = $registradas;
-            $datos['evaluables'] = $evaluables;
+            $datos['evaluables'] = $registradas + $sinRegistro;
             $datos['sin_registro_vencidas'] = $sinRegistro;
             $datos['pendientes'] = max(0, $datos['comidas_totales'] - $registradas - $sinRegistro);
-            $datos['porcentaje_adherencia'] = $evaluables > 0 ? round($puntos / $evaluables * 100, 1) : 0;
             return $datos;
         })->all();
     }
@@ -161,6 +144,7 @@ class SeguimientoPacienteNutricionistaService
                     'tipo_molestia' => $registro?->tipo_molestia,
                     'intensidad_molestia' => $registro?->intensidad_molestia,
                     'consiguio_ingredientes' => $registro?->consiguio_ingredientes,
+                    'ingredientes_no_conseguidos' => $registro?->ingredientes_no_conseguidos ?? [],
                     'motivo_no_cumplimiento' => $registro?->motivo_no_cumplimiento,
                     'comentario_paciente' => $registro?->comentario_paciente,
                     'sugerencia_paciente' => $registro?->sugerencia_paciente,

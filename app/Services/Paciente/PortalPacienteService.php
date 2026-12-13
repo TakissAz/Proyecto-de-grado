@@ -6,6 +6,7 @@ use App\Models\PlanAlimentario;
 use App\Models\User;
 use App\Services\Nutricion\DisponibilidadHorariaPacienteService;
 use App\Services\Nutricion\HistorialPlanesAlimentariosService;
+use App\Services\Nutricion\EvaluacionSeguimientoNutricionalService;
 use Illuminate\Support\Carbon;
 
 class PortalPacienteService
@@ -18,13 +19,14 @@ class PortalPacienteService
         private readonly CitasPacienteService $citas,
         private readonly HistorialPlanesAlimentariosService $historialPlanes,
         private readonly DisponibilidadHorariaPacienteService $disponibilidadHoraria,
+        private readonly EvaluacionSeguimientoNutricionalService $evaluacionSeguimiento,
     ) {}
 
     public function obtenerDashboard(User $user): array
     {
         $paciente = $user->paciente()->first();
         if (! $paciente) {
-            return ['paciente' => null, 'planAlimentario' => null, 'resumenAdherencia' => null, 'indicadoresSiguientePlan' => null, 'listaCompras' => null, 'progresoPaciente' => null, 'seguimientoSintomas' => null, 'citasPaciente' => null, 'historialPlanes' => ['planes' => [], 'comparacion' => ['tiene_plan_anterior' => false, 'cambios' => [], 'mensaje' => 'Todavía no existe un plan anterior para comparar.'], 'total_planes' => 0], 'retroalimentaciones' => ['items' => [], 'total_no_leidas' => 0], 'disponibilidadHoraria' => $this->disponibilidadHoraria->resumenVacio()];
+            return ['paciente' => null, 'planAlimentario' => null, 'resumenAdherencia' => null, 'seguimientoNutricional' => null, 'indicadoresSiguientePlan' => null, 'listaCompras' => null, 'progresoPaciente' => null, 'seguimientoSintomas' => null, 'citasPaciente' => null, 'historialPlanes' => ['planes' => [], 'comparacion' => ['tiene_plan_anterior' => false, 'cambios' => [], 'mensaje' => 'Todavía no existe un plan anterior para comparar.'], 'total_planes' => 0], 'retroalimentaciones' => ['items' => [], 'total_no_leidas' => 0], 'disponibilidadHoraria' => $this->disponibilidadHoraria->resumenVacio()];
         }
 
         $planes = $paciente->planesAlimentarios()
@@ -34,7 +36,7 @@ class PortalPacienteService
             ->with([
                 'recomendacionNutricionalExperta',
                 'requerimientoNutricional',
-                'dias.comidas.componentes.receta',
+                'dias.comidas.componentes.receta.alimentos',
                 'dias.comidas.componentes.alimento',
                 'dias.comidas.seguimientosComidas' => fn ($query) => $query->where('id_paciente', $paciente->getKey()),
             ])->get();
@@ -59,12 +61,13 @@ class PortalPacienteService
             ],
             'planAlimentario' => $plan ? $this->transformarPlan($plan, $hoy, $ahora) : null,
             'resumenAdherencia' => $plan ? $this->seguimientos->calcularResumenAdherencia($plan, $paciente) : null,
+            'seguimientoNutricional' => $plan ? $this->evaluacionSeguimiento->evaluar($plan, $paciente) : null,
             'indicadoresSiguientePlan' => $plan ? $this->seguimientos->calcularIndicadoresParaSiguientePlan($plan, $paciente) : null,
             'listaCompras' => $planVigente ? $this->listaCompras->generarParaPlan($planVigente) : null,
             'progresoPaciente' => $this->progreso->obtenerResumen($paciente, $plan),
             'seguimientoSintomas' => $this->sintomas->obtenerResumen($paciente),
             'citasPaciente' => $this->citas->obtenerResumen($paciente),
-            'retroalimentaciones' => $this->retroalimentaciones($paciente),
+            'retroalimentaciones' => $this->obtenerRetroalimentaciones($paciente),
             'historialPlanes' => $this->historialPlanes->obtenerParaPaciente($paciente),
             'disponibilidadHoraria' => $this->disponibilidadHoraria->obtenerResumen($paciente),
         ];
@@ -75,7 +78,7 @@ class PortalPacienteService
         return $this->progreso->obtenerHistorial($paciente);
     }
 
-    private function retroalimentaciones($paciente): array
+    public function obtenerRetroalimentaciones($paciente): array
     {
         $items = $paciente->retroalimentacionesPaciente()
             ->where('estado', 'activo')
@@ -144,6 +147,19 @@ class PortalPacienteService
                     'hora_sugerida' => $comida->hora_sugerida,
                     'nombre_comida' => $comida->nombre_comida,
                     'nutrientes' => $this->nutrientes($comida, '_totales'),
+                    'ingredientes' => $comida->componentes->flatMap(function ($componente) {
+                        if ($componente->receta) {
+                            return $componente->receta->alimentos->map(fn ($alimento) => [
+                                'id_alimento' => $alimento->getKey(),
+                                'nombre' => $alimento->nombre,
+                            ]);
+                        }
+
+                        return $componente->alimento ? [[
+                            'id_alimento' => $componente->alimento->getKey(),
+                            'nombre' => $componente->alimento->nombre,
+                        ]] : [];
+                    })->unique('id_alimento')->values(),
                     'componentes' => $comida->componentes->map(fn ($componente) => [
                         'tipo_componente' => $componente->tipo_componente,
                         'nombre' => $componente->receta?->nombre ?? $componente->alimento?->nombre ?? $componente->nombre_manual,
@@ -196,12 +212,12 @@ class PortalPacienteService
         $campos = [
             'estado_cumplimiento', 'registro_tardio', 'porcentaje_consumido', 'nivel_agrado', 'desea_repetir',
             'nivel_saciedad', 'nivel_hambre_posterior', 'ansiedad_posterior', 'presento_molestia',
-            'tipo_molestia', 'intensidad_molestia', 'dificultad_preparacion', 'consiguio_ingredientes',
+            'tipo_molestia', 'intensidad_molestia', 'dificultad_preparacion', 'consiguio_ingredientes', 'ingredientes_no_conseguidos',
             'motivo_no_cumplimiento', 'comida_reemplazo', 'motivo_reemplazo', 'comentario_paciente',
             'sugerencia_paciente', 'observacion_para_siguiente_plan',
         ];
         if (! $seguimiento) {
-            return array_merge(array_fill_keys($campos, null), ['estado_cumplimiento' => 'pendiente', 'updated_at' => null]);
+            return array_merge(array_fill_keys($campos, null), ['ingredientes_no_conseguidos' => [], 'estado_cumplimiento' => 'pendiente', 'updated_at' => null]);
         }
 
         return array_merge($seguimiento->only($campos), ['updated_at' => $seguimiento->updated_at?->toISOString()]);

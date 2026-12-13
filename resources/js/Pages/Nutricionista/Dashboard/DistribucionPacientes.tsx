@@ -3,7 +3,7 @@ import Tarjeta from '@/Components/ui/tarjeta';
 
 const categorias = [
     { nombre: 'Resistencia insulina', porcentaje: 38, color: 'bg-category-grains' },
-    { nombre: 'PMOS confirmado', porcentaje: 28, color: 'bg-category-fruits' },
+    { nombre: 'SOMP confirmado', porcentaje: 28, color: 'bg-category-fruits' },
     { nombre: 'Sobrepeso', porcentaje: 20, color: 'bg-category-veggies' },
     { nombre: 'Control general', porcentaje: 14, color: 'bg-category-dairy' },
 ];

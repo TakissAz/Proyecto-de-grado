@@ -74,7 +74,7 @@ class PacienteController extends Controller
 
         $diagnosticos = collect([
             $pmos ? [
-                'titulo' => 'PMOS',
+                'titulo' => 'SOMP',
                 'estado' => $pmos->diagnostico_confirmado ? 'Confirmado' : 'No confirmado',
                 'detalle' => $pmos->fenotipo_pmos ? 'Fenotipo '.str_replace('_', ' ', $pmos->fenotipo_pmos) : null,
                 'riesgo' => $pmos->riesgo_metabolico,

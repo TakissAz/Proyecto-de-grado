@@ -19,7 +19,6 @@ class ReglaNutricionalController extends Controller
 
         return Inertia::render('Nutricionista/ReglasNutricionales/Index', [
             'reglas' => ReglaNutricional::query()
-                ->where('estado', true)
                 ->when($buscar, fn ($query) => $query->where(fn ($subquery) => $subquery
                     ->where('codigo', 'ilike', "%{$buscar}%")
                     ->orWhere('nombre', 'ilike', "%{$buscar}%")))
@@ -52,10 +51,22 @@ class ReglaNutricionalController extends Controller
 
     public function update(ReglaNutricionalRequest $request, ReglaNutricional $reglaNutricional): RedirectResponse
     {
-        $reglaNutricional->update($this->datosModelo($request->validated()));
+        $reglaNutricional->update([
+            ...$this->datosModelo($request->validated()),
+            'estado' => $reglaNutricional->estado,
+        ]);
 
         return redirect()->route('nutricionista.reglas-nutricionales.index')
             ->with('success', 'Regla nutricional actualizada correctamente. Los cálculos anteriores conservan su trazabilidad.');
+    }
+
+    public function alternarEstado(ReglaNutricional $reglaNutricional): RedirectResponse
+    {
+        $reglaNutricional->update(['estado' => ! $reglaNutricional->estado]);
+
+        return back()->with('success', $reglaNutricional->estado
+            ? 'Regla activada para próximos cálculos.'
+            : 'Regla desactivada. Los cálculos ya registrados conservan su trazabilidad.');
     }
 
     private function datosModelo(array $datos): array
@@ -76,11 +87,13 @@ class ReglaNutricionalController extends Controller
             'fibra_diaria' => 'fibra_diaria',
             'calorias_minimas' => 'calorias_minimas',
             'observacion_resultado' => 'observacion',
+            'conclusion_resultado' => 'conclusion',
+            'recomendacion_resultado' => 'recomendacion',
         ];
         $resultado = [];
         foreach ($mapa as $entrada => $salida) {
             if (! blank($datos[$entrada] ?? null)) {
-                $resultado[$salida] = $entrada === 'observacion_resultado' ? $datos[$entrada] : (float) $datos[$entrada];
+                $resultado[$salida] = in_array($entrada, ['observacion_resultado', 'conclusion_resultado', 'recomendacion_resultado'], true) ? $datos[$entrada] : (float) $datos[$entrada];
             }
         }
 

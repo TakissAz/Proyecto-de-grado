@@ -43,12 +43,12 @@ class PlanAlimentarioControllerTest extends TestCase
     }
 
     #[DataProvider('estadosNoPermitidos')]
-    public function test_no_genera_desde_recomendacion_no_aprobada(string $estado): void
+    public function test_no_genera_desde_recomendacion_rechazada(string $estado): void
     {
         $this->actingAs($this->usuarioConRol('nutricionista'))->postJson(route('nutricionista.planes.generar-desde-recomendacion', $this->recomendacion($estado)))->assertUnprocessable();
         $this->assertDatabaseCount('planes_alimentarios', 0);
     }
-    public static function estadosNoPermitidos(): array { return [['pendiente'], ['rechazado']]; }
+    public static function estadosNoPermitidos(): array { return [['rechazado']]; }
 
     public function test_usuario_sin_rol_recibe_403(): void
     {

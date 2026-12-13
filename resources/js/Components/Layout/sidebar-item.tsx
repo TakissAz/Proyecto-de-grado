@@ -16,8 +16,8 @@ interface SidebarItemProps {
 const ACTIVE_CLASS: Record<RolActivo, string> = {
   nutricionista:  'bg-brand-green/[0.12] text-brand-green-dark font-semibold dark:bg-brand-green/[0.10] dark:text-brand-green',
   endocrinologo:  'bg-brand-orange/[0.12] text-brand-orange font-semibold dark:bg-brand-orange/[0.10] dark:text-brand-orange',
-  paciente:       'bg-category-dairy/[0.12] text-category-dairy font-semibold dark:bg-category-dairy/[0.10] dark:text-category-dairy',
-  administrador:  'bg-category-dairy/[0.12] text-category-dairy font-semibold dark:bg-category-dairy/[0.10] dark:text-category-dairy',
+  paciente:       'bg-brand-patient/[0.12] text-brand-patient font-semibold dark:bg-brand-patient/[0.12] dark:text-brand-patient-light',
+  administrador:  'bg-brand-green/[0.12] text-brand-green-dark font-semibold dark:bg-brand-green/[0.10] dark:text-brand-green',
 };
 
 export default function SidebarItem({

@@ -67,6 +67,19 @@ export default function TarjetaRequerimientoNutricional({ pacienteId, requerimie
 
             {requerimiento ? (
                 <>
+                    {!requiereRecalculo && (
+                        <section className="rounded-xl border border-brand-green/25 bg-brand-green/[0.055] p-3.5 dark:bg-brand-green/[0.07]">
+                            <div className="flex items-start gap-2.5">
+                                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand-green/15 text-brand-green-dark dark:text-brand-green"><CheckCircle2 size={14}/></span>
+                                <div>
+                                    <p className="text-[11.5px] font-bold text-ink dark:text-ink-dark">Requerimiento actualizado con los datos vigentes</p>
+                                    <p className="mt-0.5 text-[10px] leading-relaxed text-ink-muted dark:text-ink-muted-dark">La estimación coincide con la evaluación y el objetivo nutricional actuales.</p>
+                                </div>
+                            </div>
+                            <p className="mt-2.5 border-t border-brand-green/15 pt-2.5 text-[9.5px] text-brand-green-dark dark:text-brand-green">Último cálculo: {fecha(requerimiento.fecha_calculo)} · Peso {num(requerimiento.peso_referencia)} kg · Actividad {etiqueta(requerimiento.nivel_actividad)}</p>
+                        </section>
+                    )}
+
                     {/* Calorías destacadas */}
                     <div className="rounded-xl bg-brand-green/[0.06] p-4 text-center dark:bg-brand-green/[0.04]">
                         <p className="text-[9px] font-semibold uppercase tracking-wider text-ink-muted dark:text-ink-muted-dark">Calorías objetivo</p>

@@ -4,7 +4,6 @@ import { ArrowLeft, Phone, Mail, MapPin, Briefcase, Heart, Calendar, Stethoscope
 import { useState, useEffect, useCallback } from 'react';
 import clsx from 'clsx';
 import AvatarPaciente from '@/Components/ui/avatar-paciente';
-import EstadoPill from '@/Components/ui/estado-pill';
 
 import AlertaDatosPendientes from './componentes/AlertaDatosPendientes';
 import { TarjetaHistoriaMenstrual, CrearHistoriaMenstrual, EditarHistoriaMenstrual } from './componentes/historia-menstrual';
@@ -27,7 +26,7 @@ import type { PageProps } from '@/types';
 const STEPS = [
     { id: 'evaluacion', label: 'Evaluación clínica', icon: Stethoscope, descripcion: 'Historia menstrual, hiperandrogenismo, antecedentes y evaluación física' },
     { id: 'estudios', label: 'Estudios complementarios', icon: FlaskConical, descripcion: 'Laboratorios y ecografía' },
-    { id: 'diagnostico', label: 'Diagnóstico clínico', icon: Brain, descripcion: 'Criterios PMOS y resistencia a la insulina' },
+    { id: 'diagnostico', label: 'Diagnóstico clínico', icon: Brain, descripcion: 'Criterios SOMP y resistencia a la insulina' },
     { id: 'seguimiento', label: 'Seguimiento', icon: TrendingUp, descripcion: 'Elegibilidad, evolución e historial diagnóstico' },
 ] as const;
 
@@ -182,9 +181,6 @@ export default function PerfilClinico({ perfil, panel_endocrinologico }: Props) 
                             <div>
                                 <h1 className="text-[18px] font-bold text-ink dark:text-ink-dark">{nombre}</h1>
                                 <p className="text-[12px] text-ink-muted dark:text-ink-muted-dark mt-0.5">CI: {paciente.ci} · {paciente.sexo} · {paciente.edad ?? '—'} años</p>
-                                <div className="mt-2 flex items-center gap-2">
-                                    <EstadoPill activo={paciente.estado === 'activo'} textoActivo="Activa" textoInactivo="Inactiva" />
-                                </div>
                                 <div className="mt-3">
                                     <div className="flex items-center justify-between text-[10px] mb-1">
                                         <span className="font-semibold text-ink-muted dark:text-ink-muted-dark">Expediente</span>
@@ -300,7 +296,7 @@ export default function PerfilClinico({ perfil, panel_endocrinologico }: Props) 
                                             Ver historial y reportes
                                         </Link>
                                     </div>
-                                    <Desplegable {...propsVistaRapida} titulo="Diagnóstico PMOS" tiene={!!diagnostico_pmos} abierto={acordeonDiag === 'pmos'} onToggle={() => toggleAc(setAcordeonDiag, 'pmos')}>
+                                    <Desplegable {...propsVistaRapida} titulo="Diagnóstico SOMP" tiene={!!diagnostico_pmos} abierto={acordeonDiag === 'pmos'} onToggle={() => toggleAc(setAcordeonDiag, 'pmos')}>
                                         <TarjetaDiagnosticoPmos idPaciente={id} evaluacion={evaluacion_pmos} diagnostico={diagnostico_pmos} onRegistrar={() => { setNuevaVersionPmos(false); setFormularioDiagnosticoPmosAbierto(true); }} onNuevaVersion={() => { setNuevaVersionPmos(true); setFormularioDiagnosticoPmosAbierto(true); }} onEditar={() => setFormularioDiagnosticoPmosAbierto(true)} />
                                     </Desplegable>
                                     <Desplegable {...propsVistaRapida} titulo="Diagnóstico Resistencia a la Insulina" tiene={!!diagnostico_ri} abierto={acordeonDiag === 'ri'} onToggle={() => toggleAc(setAcordeonDiag, 'ri')}>

@@ -25,7 +25,9 @@ class RecetaService
             ->when(! empty($filtros['estado']), function ($query) use ($filtros) {
                 $query->where('estado', '=', $filtros['estado']);
             })
-            ->latest('id_receta')
+            // Las recetas base tienen portadas específicas; se muestran antes
+            // que las expansiones del catálogo para dar variedad visual inicial.
+            ->orderBy('id_receta')
             ->paginate(15)
             ->withQueryString();
     }

@@ -25,7 +25,7 @@ const accesos = (id: number) => [
     },
     {
         titulo: 'Diagnósticos',
-        descripcion: 'PMOS y resistencia a la insulina',
+        descripcion: 'SOMP y resistencia a la insulina',
         href: `/endocrinologo/pacientes/${id}/perfil-clinico`,
         icon: <Activity size={17} strokeWidth={1.8} />,
         color: 'bg-category-fruits/15 text-category-fruits',

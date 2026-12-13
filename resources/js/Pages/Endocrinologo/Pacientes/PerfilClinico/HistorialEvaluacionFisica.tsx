@@ -10,6 +10,7 @@ import type { EvaluacionFisicaData } from './tipos';
 
 interface RegistroHistorial extends EvaluacionFisicaData {
     estado?: string;
+    fecha_control?: string | null;
     created_at?: string | null;
     updated_at?: string | null;
 }
@@ -38,7 +39,7 @@ export default function HistorialEvaluacionFisica({ paciente, registros }: Props
                 if (imc === 'sobrepeso' && (v < 25 || v >= 30)) return false;
                 if (imc === 'obesidad' && v < 30) return false;
             }
-            const fecha = (r.created_at ?? '').slice(0, 10);
+            const fecha = (r.fecha_control ?? r.created_at ?? '').slice(0, 10);
             if (desde && fecha < desde) return false;
             if (hasta && fecha > hasta) return false;
             return true;
@@ -104,7 +105,7 @@ export default function HistorialEvaluacionFisica({ paciente, registros }: Props
                     <section className="card-elevated overflow-hidden">
                         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-surface-border px-5 py-4 dark:border-surface-border-dark">
                             <div><p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-brand-green-dark dark:text-brand-green"><TrendingUp size={12} /> Último control</p><h2 className="mt-1 text-[15px] font-bold text-ink dark:text-ink-dark">Panorama antropométrico actual</h2><p className="mt-0.5 text-[10.5px] text-ink-muted dark:text-ink-muted-dark">Los cambios se comparan con el control anterior cuando existe.</p></div>
-                            <span className="rounded-lg bg-brand-green/10 px-3 py-2 text-[10.5px] font-semibold text-brand-green-dark dark:text-brand-green">{actual.created_at ?? 'Sin fecha'}</span>
+                            <span className="rounded-lg bg-brand-green/10 px-3 py-2 text-[10.5px] font-semibold text-brand-green-dark dark:text-brand-green">{actual.fecha_control ?? actual.created_at ?? 'Sin fecha'}</span>
                         </div>
                         <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4">
                             <MetricaActual icono={<Scale size={15} />} etiqueta="Peso" valor={actual.peso != null ? `${actual.peso} kg` : '—'} cambio={cambio('peso')} unidad="kg" tono="green" />
@@ -238,7 +239,7 @@ function RegistroCard({ registro: r, numero }: { registro: RegistroHistorial; nu
                         {numero}
                     </div>
                     <p className="text-[11.5px] font-semibold text-ink dark:text-ink-dark">Evaluación #{numero}</p>
-                    <span className="text-[10px] text-ink-muted dark:text-ink-muted-dark">{r.created_at ?? ''}</span>
+                    <span className="text-[10px] text-ink-muted dark:text-ink-muted-dark">{r.fecha_control ?? r.created_at ?? ''}</span>
                 </div>
                 {r.imc != null && (
                     <Badge color={r.imc >= 30 ? 'red' : r.imc >= 25 ? 'orange' : 'green'}>
@@ -281,7 +282,7 @@ function GraficoEvolucionFisica({ registros }: { registros: RegistroHistorial[] 
     const pesos = ordenados.map(r => r.peso ?? null);
     const imcs = ordenados.map(r => r.imc ?? null);
     const cinturas = ordenados.map(r => r.circunferencia_cintura ?? null);
-    const fechas = ordenados.map(r => r.created_at ?? '—');
+    const fechas = ordenados.map(r => r.fecha_control ?? r.created_at ?? '—');
 
     const tienePeso = pesos.some(v => v !== null);
     const tieneIMC = imcs.some(v => v !== null);
@@ -294,15 +295,15 @@ function GraficoEvolucionFisica({ registros }: { registros: RegistroHistorial[] 
                 Evolución antropométrica
             </p>
 
-            {tienePeso && <GraficoLinea label="Peso" unidad="kg" valores={pesos} fechas={fechas} rangoMin={50} rangoMax={75} colorLinea="#4CAF50" colorPunto="#2E7D32" />}
-            {tieneIMC && <GraficoLinea label="IMC" unidad="" valores={imcs} fechas={fechas} rangoMin={18.5} rangoMax={25} colorLinea="#FF9800" colorPunto="#E65100" />}
-            {tieneCintura && <GraficoLinea label="Cintura" unidad="cm" valores={cinturas} fechas={fechas} rangoMin={60} rangoMax={80} colorLinea="#9C27B0" colorPunto="#6A1B9A" />}
+            {tienePeso && <GraficoLinea label="Peso" descripcion="Tendencia de las mediciones registradas en cada control." unidad="kg" valores={pesos} fechas={fechas} rangoMin={50} rangoMax={75} colorLinea="#4CAF50" colorPunto="#2E7D32" />}
+            {tieneIMC && <GraficoLinea label="IMC" descripcion="Relacion entre peso y talla calculada para cada control." unidad="" valores={imcs} fechas={fechas} rangoMin={18.5} rangoMax={25} colorLinea="#FF9800" colorPunto="#E65100" />}
+            {tieneCintura && <GraficoLinea label="Cintura" descripcion="Medida abdominal comparada a traves de los controles." unidad="cm" valores={cinturas} fechas={fechas} rangoMin={60} rangoMax={80} colorLinea="#9C27B0" colorPunto="#6A1B9A" />}
         </div>
     );
 }
 
-function GraficoLinea({ label, unidad, valores, fechas, rangoMin, rangoMax, colorLinea, colorPunto }: {
-    label: string; unidad: string; valores: (number | null)[]; fechas: string[];
+function GraficoLinea({ label, descripcion, unidad, valores, fechas, rangoMin, rangoMax, colorLinea, colorPunto }: {
+    label: string; descripcion: string; unidad: string; valores: (number | null)[]; fechas: string[];
     rangoMin: number; rangoMax: number; colorLinea: string; colorPunto: string;
 }) {
     const valoresValidos = valores.map((v, i) => v !== null ? { valor: v, idx: i } : null).filter(Boolean) as { valor: number; idx: number }[];
@@ -324,16 +325,26 @@ function GraficoLinea({ label, unidad, valores, fechas, rangoMin, rangoMax, colo
 
     const polyline = puntos.map(p => `${p.x},${p.y}`).join(' ');
     const yUmbral = padT + chartH - ((rangoMax - minVal) / rango) * chartH;
+    const yMinimo = padT + chartH - ((rangoMin - minVal) / rango) * chartH;
+    const primero = puntos[0];
+    const ultimo = puntos[puntos.length - 1];
+    const cambioAcumulado = ultimo.valor - primero.valor;
+    const dentroRango = ultimo.valor >= rangoMin && ultimo.valor <= rangoMax;
+    const formatearFecha = (valor: string) => {
+        const fecha = new Date(`${valor.slice(0, 10)}T12:00:00`);
+        return Number.isNaN(fecha.getTime()) ? valor.slice(0, 10) : fecha.toLocaleDateString('es-BO', { day: '2-digit', month: 'short' });
+    };
 
     return (
         <div className="group/chart cursor-pointer transition-all hover:scale-[1.02]">
             <div className="flex items-center justify-between mb-1.5">
-                <p className="text-[10.5px] font-semibold text-ink dark:text-ink-dark">{label} {unidad && `(${unidad})`}</p>
-                <p className="text-[9px] rounded bg-brand-green/10 px-1.5 py-0.5 text-brand-green-dark dark:bg-brand-green/5 dark:text-brand-green font-medium">Umbral: {rangoMax}</p>
+                <div><p className="text-[10.5px] font-semibold text-ink dark:text-ink-dark">{label} {unidad && `(${unidad})`}</p><p className="mt-0.5 text-[9px] text-ink-muted dark:text-ink-muted-dark">{descripcion}</p></div>
+                <p className="text-[9px] rounded bg-brand-green/10 px-1.5 py-0.5 text-brand-green-dark dark:bg-brand-green/5 dark:text-brand-green font-medium">Rango visual: {rangoMin}-{rangoMax}</p>
             </div>
             <div className="rounded-xl border border-surface-border bg-[#FDFCFA] p-2.5 transition-all group-hover/chart:border-brand-green/40 group-hover/chart:shadow-lg group-hover/chart:shadow-brand-green/5 dark:border-surface-border-dark dark:bg-[#1A1D24] dark:group-hover/chart:border-brand-green/30">
                 <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-[130px]">
                     <line x1={padL} y1={yUmbral} x2={W - padR} y2={yUmbral} stroke={colorLinea} strokeWidth="0.5" strokeDasharray="4,3" opacity="0.4" />
+                    <line x1={padL} y1={yMinimo} x2={W - padR} y2={yMinimo} stroke={colorLinea} strokeWidth="0.5" strokeDasharray="4,3" opacity="0.4" />
                     <rect x={padL} y={padT} width={chartW} height={yUmbral - padT} fill={colorLinea} opacity="0.04" rx="3" />
                     <polyline points={polyline} fill="none" stroke={colorLinea} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
                     {puntos.map((p, i) => (
@@ -341,10 +352,17 @@ function GraficoLinea({ label, unidad, valores, fechas, rangoMin, rangoMax, colo
                             <line x1={p.x} y1={p.y} x2={p.x} y2={padT + chartH} stroke={colorLinea} strokeWidth="0.4" opacity="0.15" strokeDasharray="2,2" />
                             <circle cx={p.x} cy={p.y} r="4" fill={colorPunto} stroke="white" strokeWidth="1.5" />
                             <text x={p.x} y={p.y - 8} textAnchor="middle" fontSize="8" fontWeight="700" fill={p.valor > rangoMax ? '#E65100' : colorPunto}>{p.valor}</text>
-                            <text x={p.x} y={H - 4} textAnchor="middle" fontSize="7" className="fill-ink-muted dark:fill-ink-muted-dark" fontWeight="500">{p.fecha?.slice(5) ?? ''}</text>
+                            <text x={p.x} y={H - 4} textAnchor="middle" fontSize="7" className="fill-ink-muted dark:fill-ink-muted-dark" fontWeight="500">{formatearFecha(p.fecha ?? '')}</text>
                         </g>
                     ))}
                 </svg>
+                <div className="mt-2 grid grid-cols-2 gap-2 border-t border-surface-border pt-2 dark:border-surface-border-dark">
+                    <div><p className="text-[8px] font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-muted-dark">Ultimo control</p><p className={clsx('mt-0.5 text-[11px] font-bold', dentroRango ? 'text-brand-green-dark dark:text-brand-green' : 'text-brand-orange')}>{ultimo.valor} {unidad}</p></div>
+                    <div className="text-right"><p className="text-[8px] font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-muted-dark">Cambio acumulado</p><p className={clsx('mt-0.5 text-[11px] font-bold', cambioAcumulado === 0 ? 'text-ink dark:text-ink-dark' : cambioAcumulado > 0 ? 'text-brand-orange' : 'text-brand-green-dark dark:text-brand-green')}>{cambioAcumulado > 0 ? '+' : ''}{cambioAcumulado.toFixed(2)} {unidad}</p></div>
+                </div>
+                <p className={clsx('mt-2 rounded-lg px-2 py-1.5 text-[9px] leading-relaxed', dentroRango ? 'bg-brand-green/10 text-brand-green-dark dark:bg-brand-green/5 dark:text-brand-green' : 'bg-brand-orange/10 text-brand-orange-dark dark:bg-brand-orange/5 dark:text-brand-orange')}>
+                    {dentroRango ? `El ultimo valor esta dentro del rango visual configurado (${rangoMin}-${rangoMax} ${unidad}).` : `El ultimo valor se encuentra fuera del rango visual configurado (${rangoMin}-${rangoMax} ${unidad}).`}
+                </p>
                 <div className="mt-2 flex items-center justify-between px-1">
                     <span className="text-[9px] text-ink-muted dark:text-ink-muted-dark">Último:</span>
                     <span className={clsx('text-[11px] font-bold', valoresValidos[valoresValidos.length - 1].valor > rangoMax ? 'text-brand-orange' : 'text-brand-green-dark dark:text-brand-green')}>

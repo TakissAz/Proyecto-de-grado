@@ -43,7 +43,7 @@ def test_fenotipo_a_confirma_pmos() -> None:
         "total_criterios_rotterdam": 3,
         "diagnostico_confirmado": True,
         "fenotipo_pmos": "A",
-        "conclusion": "Compatible con PMOS fenotipo A",
+        "conclusion": "Compatible con SOMP fenotipo A",
         "criterios_cumplidos": [
             "alteracion_ovulatoria",
             "hiperandrogenismo",
@@ -98,5 +98,5 @@ def test_diferenciales_no_descartados_no_confirma_pmos() -> None:
     assert resultado["diagnostico_confirmado"] is False
     assert resultado["fenotipo_pmos"] is None
     assert resultado["conclusion"] == (
-        "PMOS en estudio: pendiente de descarte diferencial"
+        "SOMP en estudio: pendiente de descarte diferencial"
     )

@@ -62,13 +62,23 @@ class MetricasGeneralesAdminService
         $pacientesConPlan = (clone $planes)->whereIn('estado_plan', ['aprobado', 'activo'])->distinct()->pluck('id_paciente');
         $conSeguimientoReciente = (clone $seguimientosConsulta)->whereDate('fecha_seguimiento', '>=', $hace7)->distinct()->pluck('id_paciente');
 
+        $usuariosPorRol = [
+            'administrador' => $this->usuariosRol('administrador'),
+            'nutricionista' => $this->usuariosRol('nutricionista'),
+            'endocrinologo' => $this->usuariosRol('endocrinologo'),
+            'paciente' => $this->usuariosRol('paciente'),
+        ];
+        $auditoriaPacientes = Activity::query()
+            ->where('log_name', 'pacientes')
+            ->whereIn('event', ['crear_paciente', 'actualizar_paciente', 'cambiar_estado_paciente']);
+        $logsAcceso = Activity::query()->where('log_name', 'accesos')->where('event', 'inicio_sesion');
         $resumen = [
             'total_usuarios' => User::query()->count(),
             'total_pacientes' => (clone $pacientes)->count(),
-            'total_administradores' => $this->usuariosRol('administrador'),
-            'total_nutricionistas' => $this->usuariosRol('nutricionista'),
-            'total_endocrinologos' => $this->usuariosRol('endocrinologo'),
-            'usuarios_pacientes' => $this->usuariosRol('paciente'),
+            'total_administradores' => $usuariosPorRol['administrador'],
+            'total_nutricionistas' => $usuariosPorRol['nutricionista'],
+            'total_endocrinologos' => $usuariosPorRol['endocrinologo'],
+            'usuarios_pacientes' => $usuariosPorRol['paciente'],
             'pacientes_activos' => (clone $pacientes)->where('estado', 'activo')->count(),
             'pacientes_inactivos' => (clone $pacientes)->where('estado', '!=', 'activo')->count(),
         ];
@@ -130,7 +140,62 @@ class MetricasGeneralesAdminService
             'seguimientos_sintomas_ultimos_7_dias' => $aplicarPeriodo($aplicarEstado(SeguimientoSintomaPaciente::query()), 'fecha_registro')->where('created_at', '>=', $hace7)->count(),
             'retroalimentaciones_ultimos_7_dias' => $aplicarPeriodo($aplicarEstado(RetroalimentacionPaciente::query()), 'created_at')->where('created_at', '>=', $hace7)->count(),
             'citas_proximos_7_dias' => (clone $citasConsulta)->whereBetween('fecha_cita', [$ahora->toDateString(), $ahora->copy()->addDays(7)->toDateString()])->whereIn('estado', ['programada', 'confirmada'])->count(),
+            'eventos_pacientes' => (clone $auditoriaPacientes)->count(),
         ];
+
+        $auditoria = [
+            'eventos' => (clone $auditoriaPacientes)->count(),
+            'expedientes_con_historial' => (clone $auditoriaPacientes)->distinct('subject_id')->count('subject_id'),
+            'actualizaciones' => (clone $auditoriaPacientes)->whereIn('event', ['actualizar_paciente', 'cambiar_estado_paciente'])->count(),
+        ];
+        $accesos = [
+            'total' => (clone $logsAcceso)->count(),
+            'hoy' => (clone $logsAcceso)->whereDate('created_at', $ahora)->count(),
+            'ultimos_7_dias' => (clone $logsAcceso)->where('created_at', '>=', $hace7)->count(),
+            'usuarios_ultimos_7_dias' => (clone $logsAcceso)->where('created_at', '>=', $hace7)->distinct('causer_id')->count('causer_id'),
+        ];
+        $usuariosMetricas = User::query()->with('roles:id_rol,nombre')->orderBy('name')->get()
+            ->map(fn (User $usuario): array => [
+                'id' => $usuario->getKey(), 'nombre' => $usuario->name, 'correo' => $usuario->email,
+                'estado' => $usuario->estado, 'roles' => $usuario->roles->pluck('nombre')->values()->all(),
+                'ultimo_acceso' => $usuario->ultimo_acceso?->copy()->timezone('America/La_Paz')->format('Y-m-d H:i'),
+            ])->all();
+        $origenesAuditoria = Paciente::query()->selectRaw("COALESCE(origen_registro, 'sin_origen') as origen, COUNT(*) as total")
+            ->groupBy('origen')->pluck('total', 'origen')->all();
+        $actividadPorTipo = [
+            'registro' => (clone $auditoriaPacientes)->where('event', 'crear_paciente')->count(),
+            'actualizacion' => (clone $auditoriaPacientes)->where('event', 'actualizar_paciente')->count(),
+            'estado' => (clone $auditoriaPacientes)->where('event', 'cambiar_estado_paciente')->count(),
+        ];
+        $eventosAcceso = (clone $logsAcceso)->with('causer.roles:id_rol,nombre')->latest('id')->get();
+        $accesosPorRol = ['administrador' => 0, 'nutricionista' => 0, 'endocrinologo' => 0, 'paciente' => 0, 'sin_rol' => 0];
+        $accesosMetricas = $eventosAcceso->map(function (Activity $acceso) use (&$accesosPorRol): array {
+            $rol = $acceso->causer?->roles->pluck('nombre')->first() ?? 'sin_rol';
+            $rol = array_key_exists($rol, $accesosPorRol) ? $rol : 'sin_rol';
+            $accesosPorRol[$rol]++;
+
+            return [
+                'id' => $acceso->getKey(),
+                'usuario' => $acceso->causer?->name ?? 'Usuario no disponible',
+                'correo' => $acceso->causer?->email ?? 'Sin correo registrado',
+                'rol' => $rol,
+                'fecha' => $acceso->created_at?->copy()->timezone('America/La_Paz')->format('Y-m-d H:i'),
+            ];
+        })->all();
+        $actividadesMetricas = (clone $auditoriaPacientes)->with(['causer:id,name', 'subject'])->latest('id')->limit(200)->get()
+            ->map(function (Activity $actividad): array {
+                $paciente = $actividad->subject instanceof Paciente ? $actividad->subject : null;
+                $nombre = $paciente ? trim(collect([$paciente->nombres, $paciente->apellido_paterno, $paciente->apellido_materno])->filter()->join(' ')) : 'Paciente no disponible';
+                return [
+                    'id' => $actividad->getKey(),
+                    'tipo' => match ($actividad->event) { 'crear_paciente' => 'registro', 'actualizar_paciente' => 'actualizacion', default => 'estado' },
+                    'evento' => match ($actividad->event) { 'crear_paciente' => 'Expediente registrado', 'actualizar_paciente' => 'Información actualizada', default => 'Estado del expediente' },
+                    'descripcion' => $actividad->description,
+                    'paciente' => $nombre ?: 'Paciente no disponible',
+                    'responsable' => $actividad->causer?->name ?? 'Sin responsable registrado',
+                    'fecha' => $actividad->created_at?->copy()->timezone('America/La_Paz')->format('Y-m-d H:i'),
+                ];
+            })->all();
 
         $alertas = [
             'pacientes_baja_adherencia' => $bajaAdherencia,
@@ -142,14 +207,43 @@ class MetricasGeneralesAdminService
         ];
 
         $predicciones = ['riesgo_alto' => 0, 'riesgo_medio' => 0, 'riesgo_bajo' => 0, 'sin_datos' => 0];
-        (clone $pacientes)->where('estado', 'activo')->each(function (Paciente $paciente) use (&$predicciones) {
+        $riesgoPorPaciente = collect();
+        (clone $pacientes)->where('estado', 'activo')->each(function (Paciente $paciente) use (&$predicciones, $riesgoPorPaciente) {
             $prediccion = $this->predictor->predecir($paciente);
+            $riesgoPorPaciente->put($paciente->getKey(), $prediccion['sin_datos'] ? 'sin_datos' : $prediccion['riesgo_baja_adherencia']);
             if ($prediccion['sin_datos']) {
                 $predicciones['sin_datos']++;
             } else {
                 $predicciones['riesgo_'.$prediccion['riesgo_baja_adherencia']]++;
             }
         });
+
+        $planesPorPaciente = (clone $planes)->orderByDesc('fecha_inicio')->orderByDesc('id_plan_alimentario')->get()->unique('id_paciente')->keyBy('id_paciente');
+        $pmosPorPaciente = $ultimosPmos->keyBy('id_paciente');
+        $riPorPaciente = $ultimosRi->keyBy('id_paciente');
+        $pacientesMetricas = (clone $pacientes)->with('user:id,name,estado')->orderBy('nombres')->orderBy('apellido_paterno')->get()
+            ->map(function (Paciente $paciente) use ($planesPorPaciente, $pmosPorPaciente, $riPorPaciente, $riesgoPorPaciente, $adherencias): array {
+                $plan = $planesPorPaciente->get($paciente->getKey());
+                $pmos = $pmosPorPaciente->get($paciente->getKey());
+                $ri = $riPorPaciente->get($paciente->getKey());
+                $nombre = trim(collect([$paciente->nombres, $paciente->apellido_paterno, $paciente->apellido_materno])->filter()->join(' '));
+
+                return [
+                    'id' => $paciente->getKey(),
+                    'nombre' => $nombre ?: "Paciente #{$paciente->getKey()}",
+                    'ci' => $paciente->ci ?: 'Sin CI registrado',
+                    'usuario' => $paciente->user?->name ?? 'Sin usuario asociado',
+                    'estado_cuenta' => $paciente->user?->estado ?? 'sin_usuario',
+                    'rol' => 'Paciente',
+                    'estado_paciente' => $paciente->estado ?: 'sin_definir',
+                    'origen_registro' => $paciente->origen_registro ?: 'sin_origen',
+                    'plan' => $plan?->estado_plan ?? 'sin_plan',
+                    'pmos' => $this->codigoEstado($pmos?->diagnostico_confirmado),
+                    'ri' => $this->codigoEstado($ri?->resistencia_confirmada),
+                    'riesgo' => $riesgoPorPaciente->get($paciente->getKey(), 'sin_datos'),
+                    'adherencia' => $adherencias->get($paciente->getKey()),
+                ];
+            })->values()->all();
 
         return compact('resumen', 'diagnosticos', 'seguimiento', 'citas', 'actividad') + [
             'planes' => $planesMetricas,
@@ -158,6 +252,16 @@ class MetricasGeneralesAdminService
             'alertas_admin' => $this->alertasAdmin($alertas),
             'prediccion_adherencia' => $predicciones,
             'actividad_reciente' => $this->actividadReciente(),
+            'pacientes_metricas' => $pacientesMetricas,
+            'usuarios_roles' => $usuariosPorRol,
+            'usuarios_metricas' => $usuariosMetricas,
+            'auditoria' => $auditoria,
+            'accesos' => $accesos,
+            'auditoria_origenes' => $origenesAuditoria,
+            'actividad_tipos' => $actividadPorTipo,
+            'accesos_roles' => $accesosPorRol,
+            'accesos_metricas' => $accesosMetricas,
+            'actividades_metricas' => $actividadesMetricas,
         ];
     }
 
@@ -232,6 +336,11 @@ class MetricasGeneralesAdminService
     private function conteosConsulta($consulta, string $campo, array $valores): array
     {
         return collect($valores)->mapWithKeys(fn ($v) => [$v === 'sugerido' ? 'sugeridos' : ($v === 'aprobado' ? 'aprobados' : ($v === 'activo' ? 'activos' : ($v === 'rechazado' ? 'rechazados' : ($v === 'finalizado' ? 'finalizados' : $v)))) => (clone $consulta)->where($campo, $v)->count()])->all();
+    }
+
+    private function codigoEstado(?bool $valor): string
+    {
+        return $valor === true ? 'confirmado' : ($valor === false ? 'no_confirmado' : 'en_estudio');
     }
 
     private function adherenciasPorPaciente(Collection $registros): Collection

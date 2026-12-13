@@ -21,17 +21,23 @@ export default function SeguimientoSintomasCard({ seguimiento, historial, compac
     const [form, setForm] = useState<Form>(seguimiento.registro_hoy ? Object.fromEntries(Object.keys(vacio).map(k => [k, seguimiento.registro_hoy?.[k as keyof Registro] ?? vacio[k as keyof Form]])) as Form : vacio);
     const [guardando, setGuardando] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [guardado, setGuardado] = useState(false);
     const [paso, setPaso] = useState<'dia' | 'descanso' | 'detalle'>('dia');
 
     const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm(p => ({ ...p, [k]: v }));
     const guardar = async () => {
-        setGuardando(true); setError(null);
+        setGuardando(true); setError(null); setGuardado(false);
         try {
             const token = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
             const r = await fetch('/paciente/seguimiento-sintomas', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': token }, body: JSON.stringify(form) });
             if (!r.ok) { const data = await r.json(); throw new Error(r.status === 422 ? 'Revisa los datos ingresados.' : data.message ?? 'No se pudo guardar.'); }
+            setGuardado(true);
+            setForm(vacio);
+            setPaso('dia');
             onGuardado?.();
-            router.reload({ only: ['seguimientoSintomas'] });
+            // Además del resumen, se actualiza el historial para que el check-in
+            // recién enviado aparezca en la tabla sin recargar toda la página.
+            router.reload({ only: ['seguimientoSintomas', 'historialSintomas'] });
         } catch (e) { setError(e instanceof Error ? e.message : 'No se pudo guardar.'); } finally { setGuardando(false); }
     };
 
@@ -66,12 +72,12 @@ export default function SeguimientoSintomasCard({ seguimiento, historial, compac
                 </div>
             )}
 
-            {/* Formulario */}
+            {/* El formulario se mantiene visible, pero se limpia al enviar el check-in. */}
             <div className="rounded-2xl border border-surface-border bg-black/[0.012] p-4 sm:p-5 dark:border-surface-border-dark dark:bg-white/[0.015]">
-                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-surface-border/70 pb-4 dark:border-surface-border-dark/70"><div className="flex items-start gap-2.5"><div className="mt-0.5 flex h-8 w-8 items-center justify-center rounded-lg bg-category-dairy/12 text-category-dairy"><SmilePlus size={15}/></div><div><p className="text-[9px] font-bold uppercase tracking-[.15em] text-category-dairy">Check-in diario</p><h3 className="mt-0.5 text-[16px] font-bold text-ink dark:text-ink-dark">¿Cómo estuvo tu día?</h3><p className="mt-1 text-[10.5px] text-ink-muted dark:text-ink-muted-dark">Comparte solo lo importante; cada respuesta ayuda a entender tu progreso.</p></div></div><div className="rounded-lg border border-surface-border bg-surface-card px-3 py-2 text-right dark:border-surface-border-dark dark:bg-surface-card-dark"><p className="text-[9px] text-ink-muted dark:text-ink-muted-dark">Respondidas</p><p className="text-[13px] font-bold text-brand-green-dark dark:text-brand-green">{respondidos}<span className="text-[9px] font-normal text-ink-muted dark:text-ink-muted-dark"> / 12</span></p></div></div>
-                <div className="mt-5 grid grid-cols-3 gap-2">{pasos.map(({ id, label, icon: Icon }) => <button key={id} type="button" onClick={() => setPaso(id)} className={clsx('flex items-center justify-center gap-2 rounded-xl border px-2 py-2.5 text-[10px] font-bold transition', paso === id ? 'border-category-dairy/35 bg-category-dairy/12 text-category-dairy shadow-sm' : 'border-surface-border bg-surface-card/70 text-ink-muted hover:border-category-dairy/20 dark:border-surface-border-dark dark:bg-surface-card-dark/60 dark:text-ink-muted-dark')}><Icon size={14}/>{label}</button>)}</div>
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-surface-border/70 pb-4 dark:border-surface-border-dark/70"><div className="flex items-start gap-2.5"><div className="mt-0.5 flex h-8 w-8 items-center justify-center rounded-lg bg-brand-patient/12 text-brand-patient dark:text-brand-patient-light"><SmilePlus size={15}/></div><div><p className="text-[9px] font-bold uppercase tracking-[.15em] text-brand-patient dark:text-brand-patient-light">Check-in diario</p><h3 className="mt-0.5 text-[16px] font-bold text-ink dark:text-ink-dark">¿Cómo estuvo tu día?</h3><p className="mt-1 text-[10.5px] text-ink-muted dark:text-ink-muted-dark">Comparte solo lo importante; cada respuesta ayuda a entender tu progreso.</p></div></div><div className="rounded-lg border border-surface-border bg-surface-card px-3 py-2 text-right dark:border-surface-border-dark dark:bg-surface-card-dark"><p className="text-[9px] text-ink-muted dark:text-ink-muted-dark">Respondidas</p><p className="text-[13px] font-bold text-brand-green-dark dark:text-brand-green">{respondidos}<span className="text-[9px] font-normal text-ink-muted dark:text-ink-muted-dark"> / 12</span></p></div></div>
+                <div className="mt-5 grid grid-cols-3 gap-2">{pasos.map(({ id, label, icon: Icon }) => <button key={id} type="button" onClick={() => setPaso(id)} className={clsx('flex items-center justify-center gap-2 rounded-xl border px-2 py-2.5 text-[10px] font-bold transition', paso === id ? 'border-brand-patient/35 bg-brand-patient/12 text-brand-patient shadow-sm dark:text-brand-patient-light' : 'border-surface-border bg-surface-card/70 text-ink-muted hover:border-brand-patient/20 dark:border-surface-border-dark dark:bg-surface-card-dark/60 dark:text-ink-muted-dark')}><Icon size={14}/>{label}</button>)}</div>
 
-                {paso === 'dia' && <div className="mt-5"><div className="mb-3 flex items-center gap-2"><SmilePlus size={15} className="text-category-dairy"/><div><p className="text-[12px] font-bold text-ink dark:text-ink-dark">Comida y sensaciones</p><p className="text-[9.5px] text-ink-muted dark:text-ink-muted-dark">Cuéntanos qué se pareció más a tu día.</p></div></div><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {paso === 'dia' && <div className="mt-5"><div className="mb-3 flex items-center gap-2"><SmilePlus size={15} className="text-brand-patient dark:text-brand-patient-light"/><div><p className="text-[12px] font-bold text-ink dark:text-ink-dark">Comida y sensaciones</p><p className="text-[9.5px] text-ink-muted dark:text-ink-muted-dark">Cuéntanos qué se pareció más a tu día.</p></div></div><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     <Campo label="Energía" value={form.nivel_energia} options={['baja', 'media', 'alta']} onChange={v => set('nivel_energia', v)} />
                     <Campo label="Hambre durante el día" value={form.hambre_durante_dia} options={['baja', 'media', 'alta']} onChange={v => set('hambre_durante_dia', v)} />
                     <Campo label="Ansiedad por comida" value={form.ansiedad_por_comida} options={['ninguna', 'leve', 'moderada', 'alta']} onChange={v => set('ansiedad_por_comida', v)} />
@@ -101,6 +107,7 @@ export default function SeguimientoSintomasCard({ seguimiento, historial, compac
                 </div></div>}
 
                 {error && <div className="mt-3 rounded-xl border border-category-fruits/20 bg-category-fruits/5 px-4 py-2.5 text-[11.5px] text-category-fruits">{error}</div>}
+                {guardado && <div className="mt-3 rounded-xl border border-brand-green/20 bg-brand-green/[0.06] px-4 py-2.5 text-[11.5px] font-medium text-brand-green-dark dark:text-brand-green">Check-in guardado. Ya forma parte de tu historial de bienestar y estará disponible para nutrición.</div>}
 
                 <div className="mt-4">
                     <Boton variante="primary" tamano="sm" onClick={guardar} disabled={guardando}>
@@ -108,7 +115,13 @@ export default function SeguimientoSintomasCard({ seguimiento, historial, compac
                         {guardando ? 'Guardando...' : 'Guardar seguimiento'}
                     </Boton>
                 </div>
-            </div>
+            </div>{false && <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-brand-green/20 bg-brand-green/[0.045] p-4 dark:bg-brand-green/[0.06]">
+                <div className="flex items-start gap-3">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-green/15 text-brand-green-dark dark:text-brand-green"><HeartPulse size={17}/></div>
+                    <div><p className="text-[12px] font-bold text-ink dark:text-ink-dark">Check-in de hoy registrado</p><p className="mt-0.5 text-[10.5px] text-ink-muted dark:text-ink-muted-dark">Tu información ya pasó al historial y está disponible para que nutrición la revise.</p></div>
+                </div>
+                <button type="button" onClick={() => undefined} className="rounded-lg border border-brand-green/25 bg-surface-card px-3 py-2 text-[10px] font-bold text-brand-green-dark transition hover:bg-brand-green/10 dark:bg-surface-card-dark dark:text-brand-green">Editar registro</button>
+            </div>}
 
             {/* Historial */}
             {!compacto && registrosTabla.length > 0 && (
@@ -116,7 +129,7 @@ export default function SeguimientoSintomasCard({ seguimiento, historial, compac
                 <div className="rounded-xl border border-surface-border dark:border-surface-border-dark overflow-hidden">
                     <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-black/[0.015] dark:bg-white/[0.02] border-b border-surface-border dark:border-surface-border-dark">
                         <div className="flex items-center gap-2"><CalendarDays size={14} className="text-ink-muted dark:text-ink-muted-dark" /><div><h4 className="text-[12px] font-bold text-ink dark:text-ink-dark">Mi historial de bienestar</h4>{historial && <p className="text-[9px] text-ink-muted dark:text-ink-muted-dark">Mostrando {historial.from}–{historial.to} de {historial.total} registros</p>}</div></div>
-                        <a href={route('paciente.sintomas.reporte-pdf')} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-lg bg-category-dairy/12 px-3 py-2 text-[9.5px] font-bold text-category-dairy hover:bg-category-dairy/20"><Download size={12}/> Descargar PDF</a>
+                        <a href={route('paciente.sintomas.reporte-pdf')} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-lg bg-brand-patient/12 px-3 py-2 text-[9.5px] font-bold text-brand-patient hover:bg-brand-patient/20 dark:text-brand-patient-light"><Download size={12}/> Descargar PDF</a>
                     </div>
                     <div className="overflow-x-auto">
                         <table className="w-full text-[11px]">

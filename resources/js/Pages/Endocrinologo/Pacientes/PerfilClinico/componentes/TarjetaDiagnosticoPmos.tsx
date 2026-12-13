@@ -54,7 +54,7 @@ export default function TarjetaDiagnosticoPmos({ evaluacion, diagnostico, idPaci
                     </div>
                     <div>
                         <div className="flex items-center gap-2">
-                            <h3 className="text-[13px] font-bold text-ink dark:text-ink-dark">Diagnóstico PMOS</h3>
+                            <h3 className="text-[13px] font-bold text-ink dark:text-ink-dark">Diagnóstico SOMP</h3>
                             {diagnostico ? (
                                 <Badge color={diagnostico.diagnostico_confirmado ? 'red' : 'gray'}>
                                     {diagnostico.diagnostico_confirmado ? 'Confirmado' : 'No confirmado'}
@@ -124,7 +124,7 @@ export default function TarjetaDiagnosticoPmos({ evaluacion, diagnostico, idPaci
                         ) : !tieneAnalisis ? (
                             <BotonEjecutarSistemaExperto
                                 url={`/endocrinologo/sistema-experto/pmos/${diagnostico.id_diagnostico_pmos}/ejecutar`}
-                                label="Generar análisis clínico PMOS"
+                                label="Generar análisis clínico SOMP"
                                 onSuccess={() => router.reload({ only: ['perfil'] })}
                             />
                         ) : null}

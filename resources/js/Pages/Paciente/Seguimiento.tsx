@@ -19,12 +19,12 @@ export default function Seguimiento({ paciente, planAlimentario: plan, resumenAd
     return (
         <AuthenticatedLayout header={<h2>Seguimiento</h2>}>
             <Head title="Seguimiento" />
-            <main className="mx-auto w-full max-w-[1500px] space-y-5 px-4 sm:px-6 lg:px-8">
-                <header className="relative overflow-hidden rounded-2xl border border-brand-green/20 bg-gradient-to-br from-brand-green/[0.14] via-brand-green/[0.045] to-transparent px-5 py-5 dark:from-brand-green/[0.16] dark:via-brand-green/[0.05]">
-                    <div className="absolute -right-8 -top-10 h-36 w-36 rounded-full bg-brand-green/15 blur-2xl" />
+            <main className="w-full space-y-5">
+                <header className="relative overflow-hidden rounded-2xl border border-surface-border bg-surface-card px-5 py-5 dark:border-surface-border-dark dark:bg-[#1c2027]">
+                    <div className="absolute inset-y-0 left-0 w-1 bg-brand-green" aria-hidden="true" />
                     <div className="relative flex flex-wrap items-center justify-between gap-4">
                         <div className="flex items-start gap-3"><div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-green/15 text-brand-green-dark shadow-sm dark:text-brand-green"><HeartPulse size={21} strokeWidth={1.8} /></div><div><p className="text-[9px] font-bold uppercase tracking-[0.16em] text-brand-green-dark dark:text-brand-green">Mi evolución</p><h1 className="mt-0.5 text-[20px] font-bold text-ink dark:text-ink-dark">Hola{paciente?.nombre ? `, ${paciente.nombre.split(' ')[0]}` : ''}</h1><p className="mt-1 text-[11px] text-ink-muted dark:text-ink-muted-dark">Mira tus avances, celebra lo que ya lograste y mantén el foco en tu siguiente paso.</p></div></div>
-                        <div className="flex items-center gap-2 rounded-xl border border-brand-green/20 bg-surface-card/70 px-3 py-2 text-[10.5px] font-semibold text-brand-green-dark backdrop-blur-sm dark:bg-surface-card-dark/70 dark:text-brand-green"><CalendarCheck2 size={14} /> Progreso personal</div>
+                        <div className="flex items-center gap-2 rounded-xl border border-surface-border bg-surface-bg/70 px-3 py-2 text-[10.5px] font-semibold text-brand-green-dark dark:border-surface-border-dark dark:bg-black/10 dark:text-brand-green"><CalendarCheck2 size={14} /> Progreso personal</div>
                     </div>
                 </header>
                 {/* Adherencia semanal */}

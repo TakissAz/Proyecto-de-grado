@@ -65,9 +65,9 @@ class PerfilNutricionalController extends Controller
             ->first();
         $recomendacionExperta = $this->service->recomendacionExpertaPrincipal($paciente);
         $estadoActualizacionRecomendacion = $this->estadoRecomendacionService->evaluar($paciente, $recomendacionExperta, $requerimientoNutricional);
-        $recomendacionExpertaAprobada = ! $estadoActualizacionRecomendacion['requiere_actualizacion']
+        $recomendacionExpertaParaPlan = ! $estadoActualizacionRecomendacion['requiere_actualizacion']
             && $recomendacionExperta !== null
-            && in_array($recomendacionExperta->estado_validacion_experta, ['aprobado', 'validado'], true)
+            && $recomendacionExperta->estado_validacion_experta !== 'rechazado'
                 ? $recomendacionExperta
                 : null;
 
@@ -93,7 +93,7 @@ class PerfilNutricionalController extends Controller
             'sugerenciasAjusteNutricional' => $this->service->sugerenciasAjusteNutricional($paciente),
             'prediccionRiesgoAdherencia' => $this->service->prediccionRiesgoAdherencia($paciente),
             'historialPlanes' => $this->service->historialPlanes($paciente),
-            'recomendacionExpertaAprobada' => $recomendacionExpertaAprobada,
+            'recomendacionExpertaAprobada' => $recomendacionExpertaParaPlan,
             'elegibilidadPlanificacion' => $elegibilidad,
             'derivacionNutricional' => Schema::hasTable('derivaciones_nutricionales')
                 ? $paciente->derivacionesNutricionales()
@@ -102,8 +102,9 @@ class PerfilNutricionalController extends Controller
                     ->latest('fecha_derivacion')
                     ->first()
                 : null,
-            'puedeGenerarPlanSemanal' => $elegibilidad['elegible']
-                && $recomendacionExpertaAprobada !== null,
+            // La acción experta permanece disponible en planificación. Si no
+            // existe una orientación vigente, el flujo la actualiza primero.
+            'puedeGenerarPlanSemanal' => $elegibilidad['elegible'],
             'alimentosPlan' => Alimento::query()->where('estado', 'activo')->orderBy('nombre')->limit(200)->get([
                 'id_alimento', 'nombre', 'grupo_alimentario', 'unidad_base', 'cantidad_base', 'calorias', 'proteinas', 'carbohidratos', 'grasas', 'fibra',
             ]),

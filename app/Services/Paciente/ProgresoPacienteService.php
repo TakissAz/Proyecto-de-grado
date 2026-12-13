@@ -78,6 +78,8 @@ class ProgresoPacienteService
                     'cadera' => $this->numero($evaluacion->circunferencia_cadera),
                     'porcentaje_grasa' => $this->numero($evaluacion->porcentaje_grasa),
                     'masa_muscular' => $this->numero($evaluacion->masa_muscular),
+                    'nivel_actividad' => $evaluacion->nivel_actividad,
+                    'observaciones' => $evaluacion->observaciones,
                 ];
             })->values()->all();
     }

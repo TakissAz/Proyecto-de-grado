@@ -8,7 +8,7 @@ export default function Citas({ paciente, citasPaciente }: Props) {
     return (
         <AuthenticatedLayout header={<h2>Mis Citas</h2>}>
             <Head title="Citas" />
-            <main className="mx-auto max-w-7xl">
+            <main className="w-full">
                 <CitasPacienteCard citas={citasPaciente} />
             </main>
         </AuthenticatedLayout>

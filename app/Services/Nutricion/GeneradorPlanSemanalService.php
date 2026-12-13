@@ -43,9 +43,9 @@ class GeneradorPlanSemanalService
         ?User $nutricionista = null,
         ?array $opciones = []
     ): PlanAlimentario {
-        if (! in_array($recomendacion->estado_validacion_experta, ['aprobado', 'validado'], true)) {
+        if ($recomendacion->estado_validacion_experta === 'rechazado') {
             throw new DomainException(
-                'Solo se puede generar un plan desde una recomendación nutricional aprobada o validada.'
+                'No se puede generar un plan desde una orientación nutricional rechazada.'
             );
         }
 
@@ -196,7 +196,7 @@ class GeneradorPlanSemanalService
                 $this->calculadora->recalcularDia($dia);
             }
 
-            return $this->calculadora->recalcularPlan($plan)->load('dias.comidas.componentes');
+            return $this->recalibrarParaRangoSemanal($plan);
         });
     }
 
@@ -288,8 +288,16 @@ class GeneradorPlanSemanalService
                     $factor,
                     $objetivosComida
                 ),
+                'metricas_en_rango_previa' => $this->metricasEnRango(
+                    $receta,
+                    $factor,
+                    $objetivosComida
+                ),
             ];
         });
+        // La cobertura queda como primer criterio de orden al elegir cada
+        // alternativa. No se descartan aquí las otras recetas compatibles:
+        // con siete o más opciones debemos conservar la variedad semanal.
         $mejorDesviacion = (float) $candidatas->min('desviacion_nutricional_previa');
         $candidatasBalanceadas = $candidatas->filter(
             fn (array $resultado): bool => (float) $resultado['desviacion_nutricional_previa']
@@ -363,11 +371,17 @@ class GeneradorPlanSemanalService
                 $factorPorcion,
                 $objetivosComida
             );
+            $metricasEnRango = $this->metricasEnRango(
+                $receta,
+                $factorPorcion,
+                $objetivosComida
+            );
 
             return $resultado + [
                 'puntaje_ajustado' => $ajustado,
                 'puntaje_balanceado' => $ajustado - ($desviacionNutricional * 70),
                 'desviacion_nutricional' => $desviacionNutricional,
+                'metricas_en_rango' => $metricasEnRango,
                 'proteina_principal' => $proteina,
                 'repeticion_forzada' => $usos > 0,
                 'cantidad_compatibles' => $cantidadCompatibles,
@@ -375,6 +389,11 @@ class GeneradorPlanSemanalService
         });
 
         return $evaluadas->sort(function (array $a, array $b) use ($objetivosComida): int {
+            $porCobertura = (int) $b['metricas_en_rango'] <=> (int) $a['metricas_en_rango'];
+            if ($porCobertura !== 0) {
+                return $porCobertura;
+            }
+
             $porPuntaje = $b['puntaje_balanceado'] <=> $a['puntaje_balanceado'];
             if ($porPuntaje !== 0) {
                 return $porPuntaje;
@@ -410,6 +429,136 @@ class GeneradorPlanSemanalService
         return $desviaciones === [] ? 0.0 : array_sum($desviaciones) / count($desviaciones);
     }
 
+    /**
+     * Aplica el margen operativo que el balance ya expone: 85–115% para
+     * energía y macronutrientes; en fibra, 100% cubre el mínimo recomendado.
+     * No añade un criterio clínico nuevo, solo prioriza el balance revisable.
+     */
+    private function metricasEnRango(Receta $receta, float $factor, array $objetivos): int
+    {
+        $campos = [
+            'calorias' => 'calorias_totales',
+            'proteinas' => 'proteinas_totales',
+            'carbohidratos' => 'carbohidratos_totales',
+            'grasas' => 'grasas_totales',
+            'fibra' => 'fibra_total',
+        ];
+        $enRango = 0;
+
+        foreach ($campos as $objetivo => $campoReceta) {
+            $meta = (float) ($objetivos[$objetivo] ?? 0);
+            if ($meta <= 0) {
+                continue;
+            }
+
+            $porcentaje = ((float) $receta->{$campoReceta} * $factor / $meta) * 100;
+            $cumple = $objetivo === 'fibra'
+                ? $porcentaje >= 100
+                : $porcentaje >= 85 && $porcentaje <= 115;
+            if ($cumple) {
+                $enRango++;
+            }
+        }
+
+        return $enRango;
+    }
+
+    /**
+     * Corrige una desviación semanal leve reduciendo proporcionalmente solo
+     * las porciones provenientes de recetas. Las piezas manuales no se tocan:
+     * su composición debe ser revisada por nutrición. Si el ajuste sacaría
+     * otra meta del rango, se conserva el resultado para revisión profesional.
+     */
+    public function recalibrarParaRangoSemanal(PlanAlimentario $plan): PlanAlimentario
+    {
+        $this->calculadora->recalcularPlan($plan);
+        $this->recalibrarPorcionesParaRangoSemanal($plan);
+
+        return $this->calculadora->recalcularPlan($plan)
+            ->load('dias.comidas.componentes');
+    }
+
+    private function recalibrarPorcionesParaRangoSemanal(PlanAlimentario $plan): bool
+    {
+        $plan->loadMissing('dias.comidas.componentes');
+        $componentes = $plan->dias->flatMap->comidas->flatMap->componentes
+            ->filter(fn ($componente): bool => $componente->estado === 'activo');
+        $ajustables = $componentes->filter(
+            fn ($componente): bool => in_array($componente->tipo_componente, ['receta', 'alimento'], true)
+        );
+        if ($ajustables->isEmpty()) {
+            return false;
+        }
+
+        $campos = [
+            'calorias' => ['objetivo' => 'calorias_objetivo', 'total' => 'calorias_totales', 'minimo' => .85, 'maximo' => 1.15],
+            'proteinas' => ['objetivo' => 'proteinas_objetivo', 'total' => 'proteinas_totales', 'minimo' => .85, 'maximo' => 1.15],
+            'carbohidratos' => ['objetivo' => 'carbohidratos_objetivo', 'total' => 'carbohidratos_totales', 'minimo' => .85, 'maximo' => 1.15],
+            'grasas' => ['objetivo' => 'grasas_objetivo', 'total' => 'grasas_totales', 'minimo' => .85, 'maximo' => 1.15],
+            'fibra' => ['objetivo' => 'fibra_objetivo', 'total' => 'fibra_total', 'minimo' => 1.00, 'maximo' => null],
+        ];
+        $dias = max((int) ($plan->duracion_dias ?: 7), 1);
+        $limiteInferior = 0.0;
+        $limiteSuperior = 1.0;
+        $hayExceso = false;
+
+        foreach ($campos as $campo => $configuracion) {
+            $meta = (float) $plan->{$configuracion['objetivo']} * $dias;
+            $total = (float) $plan->{$configuracion['total']};
+            $variable = (float) $ajustables->sum($campo);
+            if ($meta <= 0 || $variable <= 0) {
+                continue;
+            }
+
+            $fijo = $total - $variable;
+            $limiteInferior = max(
+                $limiteInferior,
+                max(0, (($meta * $configuracion['minimo']) - $fijo) / $variable)
+            );
+            if ($configuracion['maximo'] !== null) {
+                $superiorCampo = (($meta * $configuracion['maximo']) - $fijo) / $variable;
+                $limiteSuperior = min($limiteSuperior, $superiorCampo);
+                $hayExceso = $hayExceso || $total > ($meta * $configuracion['maximo']);
+            }
+        }
+
+        // Una reducción superior al 15% o incompatible con otra meta requiere
+        // una nueva selección de recetas y nunca se realiza silenciosamente.
+        if (! $hayExceso || $limiteSuperior >= .995 || $limiteSuperior < $limiteInferior || $limiteSuperior < .85) {
+            return false;
+        }
+
+        $factor = round(max($limiteInferior, min($limiteSuperior, 1.0)), 4);
+        if ($factor >= .995) {
+            return false;
+        }
+
+        foreach ($ajustables as $componente) {
+            $datos = ['cantidad' => round((float) $componente->cantidad * $factor, 2)];
+            foreach (array_keys($campos) as $campo) {
+                $datos[$campo] = round((float) $componente->{$campo} * $factor, 2);
+            }
+            $marca = ' Porción recalibrada por el sistema experto para mantener el balance semanal dentro de rango.';
+            $datos['observaciones'] = str_contains((string) $componente->observaciones, 'Porción recalibrada por el sistema experto')
+                ? $componente->observaciones
+                : trim((string) $componente->observaciones).$marca;
+            $componente->update($datos);
+        }
+
+        foreach ($plan->dias as $dia) {
+            foreach ($dia->comidas as $comida) {
+                $this->calculadora->recalcularComida($comida);
+            }
+            $this->calculadora->recalcularDia($dia);
+        }
+        $plan->update([
+            'observaciones' => trim((string) $plan->observaciones)
+                .' Porciones de recetas recalibradas automáticamente para priorizar el rango semanal de nutrientes.',
+        ]);
+
+        return true;
+    }
+
     private function observacionClasificacion(array $seleccion, array $contextoAjuste = []): string
     {
         $motivos = array_slice($seleccion['motivos'] ?? [], 0, 3);
@@ -425,9 +574,10 @@ class GeneradorPlanSemanalService
         $seguimiento = ($contextoAjuste['resumen_ajuste'] ?? []) !== [] ? ' Ajustado con seguimiento del paciente.' : '';
 
         return sprintf(
-            'Puntaje experto: %d. Puntaje ajustado por diversidad: %.2f. Desviación nutricional estimada: %.2f%%. Motivos: %s%s%s%s',
+            'Puntaje experto: %d. Puntaje ajustado por diversidad: %.2f. Metas en rango: %d/5. Desviación nutricional estimada: %.2f%%. Motivos: %s%s%s%s',
             $seleccion['puntaje'],
             $seleccion['puntaje_ajustado'],
+            $seleccion['metricas_en_rango'] ?? 0,
             ((float) ($seleccion['desviacion_nutricional'] ?? 0)) * 100,
             $detalle,
             $repeticion,

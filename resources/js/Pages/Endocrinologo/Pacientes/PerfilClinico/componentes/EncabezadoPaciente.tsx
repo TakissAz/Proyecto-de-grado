@@ -11,7 +11,6 @@ import {
 } from 'lucide-react';
 
 import AvatarPaciente from '@/Components/ui/avatar-paciente';
-import EstadoPill from '@/Components/ui/estado-pill';
 import IndicadorEstadoFlujo from './IndicadorEstadoFlujo';
 import type { DatosPaciente, EstadoFlujo } from '../tipos';
 
@@ -39,17 +38,9 @@ export default function EncabezadoPaciente({ paciente, estadoFlujo }: Props) {
                         </div>
 
                         <div className="pb-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                                <h2 className="text-lg font-bold leading-tight text-base-content">
-                                    {paciente.nombre_completo}
-                                </h2>
-
-                                <EstadoPill
-                                    activo={paciente.estado === 'activo'}
-                                    textoActivo="Activa"
-                                    textoInactivo="Inactiva"
-                                />
-                            </div>
+                            <h2 className="text-lg font-bold leading-tight text-base-content">
+                                {paciente.nombre_completo}
+                            </h2>
 
                             <p className="mt-1 text-xs text-base-content/60">
                                 CI: {paciente.ci || '—'} · {paciente.sexo || '—'} ·{' '}

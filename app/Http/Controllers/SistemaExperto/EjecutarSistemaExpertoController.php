@@ -23,11 +23,11 @@ class EjecutarSistemaExpertoController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => 'El diagnóstico PMOS fue evaluado y actualizado correctamente.',
+                'message' => 'El diagnóstico SOMP fue evaluado y actualizado correctamente.',
                 'data' => $this->datosPmos($diagnostico),
             ]);
         } catch (Throwable $exception) {
-            return $this->respuestaError($exception, 'PMOS');
+            return $this->respuestaError($exception, 'SOMP');
         }
     }
 

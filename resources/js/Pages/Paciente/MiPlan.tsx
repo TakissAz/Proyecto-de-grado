@@ -1,6 +1,6 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, router } from '@inertiajs/react';
-import { CalendarDays, CheckCircle2, ChefHat, Clock3, Coffee, Download, HeartPulse, Moon, Salad, ShoppingCart, Sun, Sunrise, X } from 'lucide-react';
+import { CalendarDays, CheckCircle2, ChefHat, Clock3, Coffee, Download, HeartPulse, Moon, Salad, ShoppingCart, Sun, Sunrise, X, BrainCircuit, Info } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import clsx from 'clsx';
 import ModalSeguimientoComida, { type SeguimientoComida } from '@/Components/paciente/ModalSeguimientoComida';
@@ -10,11 +10,13 @@ import DisponibilidadHorariaSemanal, { type DisponibilidadHorariaResumen } from 
 
 type Nutrientes = { calorias: number; proteinas: number; carbohidratos: number; grasas: number; fibra: number };
 interface Componente { tipo_componente: 'receta' | 'alimento' | 'manual'; nombre: string | null; cantidad: number; unidad: string | null; nutrientes: Nutrientes; receta: { imagen_url: string | null; descripcion: string | null; preparacion: string | null } | null }
-interface Comida { id_comida_plan_alimentario: number; tipo_comida: string; hora_sugerida: string | null; nombre_comida: string; nutrientes: Nutrientes; componentes: Componente[]; seguimiento: SeguimientoComida }
+interface Comida { id_comida_plan_alimentario: number; tipo_comida: string; hora_sugerida: string | null; nombre_comida: string; nutrientes: Nutrientes; ingredientes: Array<{ id_alimento: number; nombre: string }>; componentes: Componente[]; seguimiento: SeguimientoComida }
 interface Dia { numero_dia: number; nombre_dia: string; fecha: string | null; nutrientes: Nutrientes; comidas: Comida[] }
 interface Plan { nombre_plan: string; estado_plan: string; fecha_inicio: string | null; fecha_fin: string | null; fecha_actual_bolivia: string; hora_actual_bolivia: string; estado_periodo: 'vigente' | 'programado' | 'vencido'; numero_dia_actual: number | null; objetivos: Nutrientes; planificados: Nutrientes; dias: Dia[]; recomendacionOrigen: { enfoque_nutricional_experto: string | null; prioridad_nutricional: string | null; recomendaciones: string[]; restricciones: string[]; alertas: string[]; conclusion: string | null } | null }
 interface ResumenAdherencia { comidas_totales: number; completadas: number; parciales: number; no_realizadas: number; reemplazadas: number; pendientes: number; registradas: number; porcentaje_adherencia: number }
-interface Props { paciente: { nombre: string } | null; planAlimentario: Plan | null; resumenAdherencia: ResumenAdherencia | null; seguimientoSintomas: SeguimientoSintomas | null; disponibilidadHoraria: DisponibilidadHorariaResumen }
+interface ReglaSeguimiento { codigo:string; nombre:string; periodo:'diario'|'semanal'; fecha:string|null; prioridad:number; conclusion:string|null; recomendacion:string|null; justificacion:string|null; origen:string|null }
+interface SeguimientoNutricional { metodologia:string; diario:Array<{fecha:string|null;nombre_dia:string;datos_suficientes:boolean;porcentajes_objetivo:Nutrientes;reemplazos_sin_composicion:number}>; semanal:{datos_suficientes:boolean;dias_evaluados:number;dias_con_datos_suficientes:number;reemplazos_sin_composicion:number;tendencias:{dias_con_carbohidratos_en_o_sobre_limite_superior:number};consumo_estimado:Nutrientes;objetivo:Nutrientes;porcentajes_objetivo:Nutrientes}; reglas_aplicadas:ReglaSeguimiento[] }
+interface Props { paciente: { nombre: string } | null; planAlimentario: Plan | null; resumenAdherencia: ResumenAdherencia | null; seguimientoNutricional: SeguimientoNutricional | null; seguimientoSintomas: SeguimientoSintomas | null; disponibilidadHoraria: DisponibilidadHorariaResumen }
 
 const n = (v: number) => Number(v ?? 0).toLocaleString('es-BO', { maximumFractionDigits: 1 });
 const etiqueta = (v: string | null) => v?.replaceAll('_', ' ') ?? 'No definido';
@@ -41,7 +43,7 @@ const horaBolivia = (): string => new Intl.DateTimeFormat('en-GB', {
 const TIPO_ESTILOS: Record<string, { bg: string; accent: string; iconBg: string }> = {
     desayuno: { bg: 'bg-amber-500/[0.06] dark:bg-amber-400/[0.08]', accent: 'text-amber-600 dark:text-amber-400', iconBg: 'bg-amber-500/15 text-amber-600 dark:text-amber-400' },
     almuerzo: { bg: 'bg-brand-green/[0.06] dark:bg-brand-green/[0.08]', accent: 'text-brand-green-dark dark:text-brand-green', iconBg: 'bg-brand-green/15 text-brand-green-dark dark:text-brand-green' },
-    merienda: { bg: 'bg-purple-500/[0.06] dark:bg-purple-400/[0.08]', accent: 'text-purple-600 dark:text-purple-400', iconBg: 'bg-purple-500/15 text-purple-600 dark:text-purple-400' },
+    merienda: { bg: 'bg-brand-patient/[0.06] dark:bg-brand-patient/[0.08]', accent: 'text-brand-patient dark:text-brand-patient-light', iconBg: 'bg-brand-patient/15 text-brand-patient dark:text-brand-patient-light' },
     cena: { bg: 'bg-blue-500/[0.06] dark:bg-blue-400/[0.08]', accent: 'text-blue-600 dark:text-blue-400', iconBg: 'bg-blue-500/15 text-blue-600 dark:text-blue-400' },
 };
 const TIPO_ICONO: Record<string, typeof Sun> = { desayuno: Sunrise, almuerzo: Sun, merienda: Coffee, cena: Moon };
@@ -53,7 +55,7 @@ const ESTADO_BOTON: Record<string, { texto: string; clase: string }> = {
     reemplazada: { texto: 'Ver reemplazo', clase: 'bg-info/10 text-info border-info/30 hover:bg-info/15' },
 };
 
-export default function MiPlan({ paciente, planAlimentario: plan, resumenAdherencia, seguimientoSintomas, disponibilidadHoraria }: Props) {
+export default function MiPlan({ paciente, planAlimentario: plan, resumenAdherencia, seguimientoNutricional, seguimientoSintomas, disponibilidadHoraria }: Props) {
     const indiceHoy = plan?.estado_periodo === 'vigente' ? plan.dias.findIndex(d => d.numero_dia === plan.numero_dia_actual) : -1;
     const [seleccion, setSeleccion] = useState(indiceHoy >= 0 ? indiceHoy : 0);
     const [modalSintomas, setModalSintomas] = useState(false);
@@ -81,7 +83,7 @@ export default function MiPlan({ paciente, planAlimentario: plan, resumenAdheren
     return (
         <AuthenticatedLayout header={<h2>Mi Plan Alimentario</h2>}>
             <Head title="Mi Plan" />
-            <main className="w-full space-y-6 px-4 sm:px-6 xl:px-8 2xl:px-10">
+            <main className="w-full space-y-6">
                 {/* Header con estado + PDF */}
                 {plan && (
                     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-surface-border px-5 py-4 dark:border-surface-border-dark">
@@ -128,8 +130,9 @@ export default function MiPlan({ paciente, planAlimentario: plan, resumenAdheren
 
                 {plan && (
                     <>
-                        {/* Balance semanal con colores */}
+                        {/* Coherencia entre la meta y lo planificado */}
                         <BalanceSemanal plan={plan} />
+                        <SeguimientoNutricionalCard seguimiento={seguimientoNutricional} />
 
                         {/* Selector de días tipo calendar strip */}
                         <div className="rounded-2xl border border-surface-border dark:border-surface-border-dark overflow-hidden">
@@ -199,19 +202,20 @@ export default function MiPlan({ paciente, planAlimentario: plan, resumenAdheren
     );
 }
 
-/* Balance semanal */
+/* Coherencia entre metas diarias y nutrientes planificados; no representa consumo registrado. */
 function BalanceSemanal({ plan }: { plan: Plan }) {
     const dias = Math.max(plan.dias.length, 1);
     const macros: [string, number, number, string, string, string][] = [
         ['Energía', plan.objetivos.calorias * dias, plan.planificados.calorias, 'kcal', 'bg-brand-green/[0.06] dark:bg-brand-green/[0.08] border-brand-green/20', 'bg-brand-green'],
-        ['Proteínas', plan.objetivos.proteinas * dias, plan.planificados.proteinas, 'g', 'bg-category-dairy/[0.06] dark:bg-category-dairy/[0.08] border-category-dairy/20', 'bg-category-dairy'],
+        ['Proteínas', plan.objetivos.proteinas * dias, plan.planificados.proteinas, 'g', 'bg-brand-patient/[0.06] dark:bg-brand-patient/[0.08] border-brand-patient/20', 'bg-brand-patient'],
         ['Carbohidratos', plan.objetivos.carbohidratos * dias, plan.planificados.carbohidratos, 'g', 'bg-brand-orange/[0.06] dark:bg-brand-orange/[0.08] border-brand-orange/20', 'bg-brand-orange'],
         ['Grasas', plan.objetivos.grasas * dias, plan.planificados.grasas, 'g', 'bg-category-others/[0.06] dark:bg-category-others/[0.08] border-category-others/20', 'bg-category-others'],
         ['Fibra', plan.objetivos.fibra * dias, plan.planificados.fibra, 'g', 'bg-info/[0.06] dark:bg-info/[0.08] border-info/20', 'bg-info'],
     ];
     return (
         <div>
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted dark:text-ink-muted-dark mb-2">Balance semanal</p>
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted dark:text-ink-muted-dark mb-1">Planificación semanal</p>
+            <p className="mb-2 text-[10px] text-ink-muted dark:text-ink-muted-dark">Compara la meta con lo programado. El consumo real se interpreta en el seguimiento registrado.</p>
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                 {macros.map(([label, obj, val, unit, cardBg, barColor]) => {
                     const pct = obj ? Math.min((val / obj) * 100, 100) : 0;
@@ -230,6 +234,29 @@ function BalanceSemanal({ plan }: { plan: Plan }) {
     );
 }
 
+function SeguimientoNutricionalCard({ seguimiento }: { seguimiento: SeguimientoNutricional | null }) {
+    if (!seguimiento) return null;
+    const semanal = seguimiento.semanal;
+    const filas: Array<[string, number, number, string]> = [
+        ['Energía', semanal.consumo_estimado.calorias, semanal.objetivo.calorias, 'kcal'],
+        ['Proteínas', semanal.consumo_estimado.proteinas, semanal.objetivo.proteinas, 'g'],
+        ['Carbohidratos', semanal.consumo_estimado.carbohidratos, semanal.objetivo.carbohidratos, 'g'],
+        ['Grasas', semanal.consumo_estimado.grasas, semanal.objetivo.grasas, 'g'],
+        ['Fibra', semanal.consumo_estimado.fibra, semanal.objetivo.fibra, 'g'],
+    ];
+    return (
+        <section className="rounded-2xl border border-brand-patient/25 bg-brand-patient/[0.035] p-4 dark:bg-brand-patient/[0.06]">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex items-start gap-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-patient/15 text-brand-patient"><BrainCircuit size={18}/></span><div><p className="text-[9.5px] font-bold uppercase tracking-wider text-brand-patient">Seguimiento nutricional interpretado</p><h3 className="mt-0.5 text-[13px] font-bold text-ink dark:text-ink-dark">Consumo estimado del periodo</h3><p className="mt-1 max-w-2xl text-[10px] leading-relaxed text-ink-muted dark:text-ink-muted-dark">{seguimiento.metodologia}</p></div></div>
+                <span className={clsx('rounded-full px-2.5 py-1 text-[9px] font-bold', semanal.datos_suficientes ? 'bg-brand-green/15 text-brand-green-dark dark:text-brand-green' : 'bg-brand-orange/15 text-brand-orange')}>{semanal.datos_suficientes ? 'Datos completos' : 'Datos parciales'}</span>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">{filas.map(([nombre, consumido, objetivo, unidad]) => <div key={nombre} className="rounded-xl border border-surface-border bg-surface-card/70 px-3 py-2.5 dark:border-surface-border-dark dark:bg-white/[.025]"><p className="text-[9px] font-semibold uppercase tracking-wide text-ink-muted">{nombre}</p><p className="mt-1 text-[12px] font-bold text-ink dark:text-ink-dark">{n(consumido)} <span className="text-[9px] font-normal text-ink-muted">/ {n(objetivo)} {unidad}</span></p><p className="mt-1 text-[9px] font-semibold text-brand-patient">{objetivo > 0 ? n((consumido / objetivo) * 100) : '—'}%</p></div>)}</div>
+            <div className="mt-3 flex flex-wrap gap-2 text-[9.5px] text-ink-muted dark:text-ink-muted-dark"><span>{semanal.dias_con_datos_suficientes}/{semanal.dias_evaluados} día(s) con composición conocida</span>{semanal.reemplazos_sin_composicion > 0 && <span>· {semanal.reemplazos_sin_composicion} reemplazo(s) sin composición nutricional</span>}{semanal.tendencias.dias_con_carbohidratos_en_o_sobre_limite_superior > 0 && <span>· Tendencia: {semanal.tendencias.dias_con_carbohidratos_en_o_sobre_limite_superior} día(s) con carbohidratos en o sobre el límite superior</span>}</div>
+            {seguimiento.reglas_aplicadas.length > 0 ? <div className="mt-3 space-y-2">{seguimiento.reglas_aplicadas.map(regla => <article key={`${regla.codigo}-${regla.periodo}-${regla.fecha ?? 'semana'}`} className="rounded-xl border border-brand-patient/20 bg-surface-card/60 p-3 dark:bg-white/[.02]"><div className="flex items-center justify-between gap-2"><p className="text-[10.5px] font-bold text-ink dark:text-ink-dark">{regla.nombre}</p><span className="text-[8.5px] font-bold uppercase tracking-wide text-brand-patient">{regla.periodo}{regla.fecha ? ` · ${regla.fecha}` : ''}</span></div>{regla.conclusion && <p className="mt-1.5 text-[10.5px] text-ink dark:text-ink-dark">{regla.conclusion}</p>}{regla.recomendacion && <p className="mt-1 text-[10px] text-ink-muted dark:text-ink-muted-dark">{regla.recomendacion}</p>}<p className="mt-1.5 text-[8.5px] text-ink-muted">{regla.codigo} · {regla.origen ?? 'Regla nutricional registrada'}</p></article>)}</div> : <div className="mt-3 flex items-start gap-2 rounded-xl border border-surface-border bg-surface-card/60 px-3 py-2.5 text-[10px] text-ink-muted dark:border-surface-border-dark dark:bg-white/[.02]"><Info size={13} className="mt-0.5 shrink-0"/>Aún no hay una conclusión experta aplicable: se necesitan días con todas las comidas registradas y sin reemplazos sin composición.</div>}
+        </section>
+    );
+}
+
 /* Card de comida tipo app */
 function ComidaCard({ comida, fecha, fechaActual, horaActual }: { comida: Comida; fecha: string | null; fechaActual: string; horaActual: string }) {
     const [modal, setModal] = useState(false);
@@ -243,9 +270,8 @@ function ComidaCard({ comida, fecha, fechaActual, horaActual }: { comida: Comida
     const inicioRegistro = Math.max(0, minutosDeHora(hora) - 60);
     const horaInicioRegistro = `${String(Math.floor(inicioRegistro / 60)).padStart(2, '0')}:${String(inicioRegistro % 60).padStart(2, '0')}`;
     const esFutura = Boolean(fecha && fecha > fechaActual);
-    const aunNoDisponible = Boolean(hora && fecha === fechaActual && minutosDeHora(horaActual) < inicioRegistro);
-    const registroDisponible = !esFutura && !aunNoDisponible;
-    const esTardio = Boolean(hora && fecha && (fecha < fechaActual || (fecha === fechaActual && minutosDeHora(horaActual) > minutosDeHora(hora) + 90)));
+    const registroDisponible = !esFutura;
+    const esTardio = false;
     const mensajeHorario = esFutura
         ? `Podrás enviarlo el ${fecha} desde las ${horaInicioRegistro}.`
         : `Podrás enviarlo desde las ${horaInicioRegistro}.`;
@@ -280,7 +306,7 @@ function ComidaCard({ comida, fecha, fechaActual, horaActual }: { comida: Comida
                 {comida.componentes.length > 0 && (
                     <div className="flex-1 space-y-3">
                         {comida.componentes.map((c, i) => c.tipo_componente === 'receta' ? (
-                            <article key={`${c.nombre}-${i}`} className="group overflow-hidden rounded-2xl border border-brand-green/20 bg-gradient-to-b from-brand-green/[0.10] via-brand-green/[0.035] to-transparent shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-brand-green/40 hover:shadow-lg dark:from-brand-green/[0.12] dark:via-brand-green/[0.04]">
+                            <article key={`${c.nombre}-${i}`} className="group overflow-hidden rounded-2xl border border-brand-green/20 bg-surface-card shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-brand-green/40 hover:shadow-lg dark:border-brand-green/25 dark:bg-surface-card-dark">
                                 <div className="flex flex-col gap-3 p-3">
                                     <div className="relative h-40 w-full shrink-0 overflow-hidden rounded-xl bg-brand-green/10">
                                         <img src={c.receta?.imagen_url || '/images/recetas/receta-saludable-portada.png'} alt={`Foto de ${c.nombre ?? 'la receta'}`} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
@@ -317,9 +343,9 @@ function ComidaCard({ comida, fecha, fechaActual, horaActual }: { comida: Comida
                 </button>
             </div>
 
-            <ModalSeguimientoComida abierto={modal} cerrar={() => setModal(false)} comidaId={comida.id_comida_plan_alimentario} nombre={comida.nombre_comida} seguimiento={seguimientoActual} puedeEnviar={registroDisponible} mensajeHorario={registroDisponible ? undefined : mensajeHorario} registroTardio={esTardio} onSuccess={(actualizado) => {
+            <ModalSeguimientoComida abierto={modal} cerrar={() => setModal(false)} comidaId={comida.id_comida_plan_alimentario} nombre={comida.nombre_comida} ingredientes={comida.ingredientes ?? []} seguimiento={seguimientoActual} puedeEnviar={registroDisponible} mensajeHorario={registroDisponible ? undefined : mensajeHorario} registroTardio={esTardio} onSuccess={(actualizado) => {
                 setSeguimientoActual(actualizado);
-                router.reload({ only: ['planAlimentario', 'resumenAdherencia'] });
+                router.reload({ only: ['planAlimentario', 'resumenAdherencia', 'seguimientoNutricional'] });
             }} />
         </article>
     );
@@ -330,7 +356,7 @@ function MacroPills({ nutrientes }: { nutrientes: Nutrientes }) {
     return (
         <div className="mt-2.5 flex flex-wrap gap-1.5">
             <span className="inline-flex items-center rounded-full bg-brand-green/25 px-3 py-1 text-[10.5px] font-bold text-brand-green-dark dark:bg-brand-green/20 dark:text-brand-green">{n(nutrientes.calorias)} kcal</span>
-            <span className="inline-flex items-center rounded-full bg-category-dairy/20 px-3 py-1 text-[10.5px] font-bold text-category-dairy dark:bg-category-dairy/15">{n(nutrientes.proteinas)}g P</span>
+            <span className="inline-flex items-center rounded-full bg-brand-patient/20 px-3 py-1 text-[10.5px] font-bold text-brand-patient dark:bg-brand-patient/15 dark:text-brand-patient-light">{n(nutrientes.proteinas)}g P</span>
             <span className="inline-flex items-center rounded-full bg-brand-orange/20 px-3 py-1 text-[10.5px] font-bold text-brand-orange dark:bg-brand-orange/15">{n(nutrientes.carbohidratos)}g C</span>
             <span className="inline-flex items-center rounded-full bg-category-others/20 px-3 py-1 text-[10.5px] font-bold text-category-others dark:bg-category-others/15">{n(nutrientes.grasas)}g G</span>
         </div>

@@ -26,6 +26,7 @@
         .badge { display: inline-block; padding: 2px 6px; border-radius: 8px; background: #e8f1ed; color: #174d3b; margin: 1px; }
         .ok { color: #2f8066; font-weight: bold; }
         .warn { color: #ad5c08; font-weight: bold; }
+        .danger { color: #b3261e; font-weight: bold; }
         .alert { background: #fff7e8; border-left: 4px solid #e49a20; padding: 8px 10px; margin: 6px 0; }
         .note { background: #f2f7f5; border-left: 3px solid #2f8066; padding: 8px 10px; margin: 7px 0; }
         .day { page-break-inside: auto; margin-top: 12px; }
@@ -98,6 +99,29 @@
 @endforeach
 </tbody></table>
 
+<h3>Comprobación de seguridad alimentaria</h3>
+<div class="note">Las alergias, intolerancias y restricciones activas se evaluaron antes de seleccionar recetas. Las preferencias mejoran la afinidad del plan, pero nunca reemplazan los criterios de seguridad.</div>
+<table>
+    <thead><tr><th>Grupo evaluado</th><th>Registros de la paciente</th><th>Resultado en la planificación</th></tr></thead>
+    <tbody>
+    @foreach($seguridadAlimentaria as $etiqueta => $seguridad)
+        <tr>
+            <td><b>{{ $etiqueta }}</b></td>
+            <td>@forelse($seguridad['registrados'] as $valor)<span class="badge">{{ $valor }}</span>@empty Sin registros @endforelse</td>
+            <td class="{{ $seguridad['seguro'] ? 'ok' : 'danger' }}">
+                @if($seguridad['registrados'] === [])
+                    Sin registros para este grupo.
+                @elseif($seguridad['seguro'])
+                    Sin coincidencias detectadas en los componentes del plan.
+                @else
+                    Revisión obligatoria: coincidencia detectada con {{ implode(', ', $seguridad['coincidencias']) }}.
+                @endif
+            </td>
+        </tr>
+    @endforeach
+    </tbody>
+</table>
+
 <h2>E. Recomendación nutricional experta base</h2>
 @if($recomendacion)
 <table class="grid">
@@ -113,12 +137,12 @@
 @endif
 
 <h2>F. Criterios expertos de selección de recetas</h2>
-<div class="note">El sistema seleccionó y ordenó recetas considerando compatibilidad con el tipo de comida, alergias y restricciones, preferencias del paciente, resistencia a la insulina, bajo índice glucémico y cercanía conjunta a los objetivos energéticos y de macronutrientes. La variedad se aplicó entre alternativas nutricionalmente equivalentes, sin sacrificar el balance para obtener recetas diferentes.</div>
+<div class="note">{{ $trazabilidadPlan['origen'] }} {{ $trazabilidadPlan['fundamento'] }} La selección compara compatibilidad con el tipo de comida, alergias y restricciones, preferencias, contexto clínico y cercanía conjunta a las metas de energía y macronutrientes. La variedad se aplica únicamente entre alternativas nutricionalmente equivalentes.</div>
 <ul>
     <li>Las restricciones clínicas se aplicaron como criterio de descarte.</li>
     <li>Las preferencias se utilizaron para aumentar la afinidad, sin reemplazar la seguridad alimentaria.</li>
-    <li>La selección comparó calorías, proteínas, carbohidratos, grasas y fibra de forma conjunta.</li>
-    <li>El puntaje ajustado incorpora balance nutricional, diversidad y alternancia de fuentes proteicas.</li>
+    <li>La selección priorizó las recetas que mantienen más metas en rango: calorías, proteínas, carbohidratos, grasas y fibra.</li>
+    <li>{{ $trazabilidadPlan['criterio_rango'] }}</li>
 </ul>
 
 <h2>G. Resumen nutricional semanal</h2>
@@ -128,6 +152,9 @@
         <td><b>{{ $fila['nombre'] }}</b></td><td class="right">{{ number_format($fila['objetivo'],2) }} {{ $fila['unidad'] }}</td><td class="right">{{ number_format($fila['planificado'],2) }} {{ $fila['unidad'] }}</td><td class="right">{{ number_format($fila['diferencia'],2) }}</td><td class="right">{{ number_format($fila['porcentaje'],1) }}%</td><td class="{{ $fila['alerta']?'warn':'ok' }}">{{ $fila['evaluacion'] }}</td>
     </tr>@endforeach</tbody>
 </table>
+<div class="{{ $trazabilidadPlan['requiere_revision'] ? 'alert' : 'note' }}">
+    <b>Resultado del balance:</b> {{ $trazabilidadPlan['estado_balance'] }}
+</div>
 
 <h2 class="plan-section">H. Plan semanal detallado y justificación</h2>
 @foreach($plan->dias as $dia)

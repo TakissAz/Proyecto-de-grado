@@ -29,10 +29,13 @@ export default function SeguimientoPacientePanel({ seguimiento }: { seguimiento:
 
     if (!seguimiento.plan || !seguimiento.resumen_adherencia) {
         return (
-            <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-surface-border py-10 text-center dark:border-surface-border-dark">
+            <div className="space-y-4">
+                <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-surface-border py-8 text-center dark:border-surface-border-dark">
                 <ClipboardList size={32} strokeWidth={1.2} className="text-ink-muted/30 dark:text-ink-muted-dark/30" />
-                <h3 className="text-[13px] font-bold text-ink dark:text-ink-dark">Sin plan activo para seguimiento</h3>
+                <h3 className="text-[13px] font-bold text-ink dark:text-ink-dark">Sin plan activo para seguimiento de comidas</h3>
                 <p className="text-[11.5px] text-ink-muted dark:text-ink-muted-dark max-w-xs">Este panel se habilitará cuando exista un plan aprobado o activo.</p>
+                </div>
+                <ResumenSintomasPaciente sintomas={seguimiento.seguimiento_sintomas} />
             </div>
         );
     }
@@ -40,7 +43,8 @@ export default function SeguimientoPacientePanel({ seguimiento }: { seguimiento:
     if (seguimiento.estado_periodo === 'no_iniciado' || seguimiento.estado_periodo === 'sin_registros') {
         const noIniciado = seguimiento.estado_periodo === 'no_iniciado';
         return (
-            <div className="rounded-xl border border-surface-border p-6 dark:border-surface-border-dark">
+            <div className="space-y-4">
+                <div className="rounded-xl border border-surface-border p-6 dark:border-surface-border-dark">
                 <div className="flex items-start gap-4">
                     <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-info/10 text-info">
                         <CalendarDays size={20} strokeWidth={1.7} />
@@ -60,6 +64,8 @@ export default function SeguimientoPacientePanel({ seguimiento }: { seguimiento:
                         </p>
                     </div>
                 </div>
+                </div>
+                <ResumenSintomasPaciente sintomas={seguimiento.seguimiento_sintomas} />
             </div>
         );
     }
@@ -191,6 +197,8 @@ export default function SeguimientoPacientePanel({ seguimiento }: { seguimiento:
             </div>
 
             {/* ═══ INDICADORES: Para el siguiente plan ═══ */}
+            <ResumenSintomasPaciente sintomas={seguimiento.seguimiento_sintomas} />
+
             <div className="overflow-hidden rounded-2xl border border-surface-border dark:border-surface-border-dark">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-surface-border bg-black/[.015] px-5 py-4 dark:border-surface-border-dark dark:bg-white/[.02]">
                     <div className="flex items-center gap-3">
@@ -358,6 +366,25 @@ function ModalDetalleDia({ dia, cerrar }: { dia: SeguimientoPacienteNutricionist
                                         <DatoCompacto label="Ingredientes" valor={c.consiguio_ingredientes === null ? null : c.consiguio_ingredientes ? 'Conseguidos' : 'No conseguidos'} alerta={c.consiguio_ingredientes === false} />
                                     </div>
 
+                                    {c.ingredientes_no_conseguidos.length > 0 && (
+                                        <div className="rounded-lg border border-brand-orange/20 bg-brand-orange/[0.04] px-3 py-2.5">
+                                            <p className="text-[9.5px] font-bold uppercase tracking-wider text-brand-orange/80">Ingredientes no conseguidos</p>
+                                            <div className="mt-2 flex flex-wrap gap-1.5">
+                                                {c.ingredientes_no_conseguidos.map(ingrediente => (
+                                                    <span key={ingrediente.id_alimento} className="rounded-md bg-brand-orange/10 px-2 py-1 text-[10px] font-semibold text-brand-orange">
+                                                        {ingrediente.nombre}{ingrediente.motivo ? ` — ${ingrediente.motivo}` : ''}
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+                                    {c.consiguio_ingredientes === false && c.ingredientes_no_conseguidos.length === 0 && (
+                                        <div className="rounded-lg border border-info/20 bg-info/[0.04] px-3 py-2.5">
+                                            <p className="text-[10.5px] font-semibold text-info">Ingredientes no especificados</p>
+                                            <p className="mt-1 text-[10px] text-ink-muted dark:text-ink-muted-dark">Registro anterior: la paciente indicó que faltaron ingredientes, pero no se atribuye el faltante a ningún alimento concreto.</p>
+                                        </div>
+                                    )}
+
                                     {/* Molestia */}
                                     {c.presento_molestia && (
                                         <div className="rounded-lg border border-category-fruits/20 bg-category-fruits/[0.04] px-3 py-2.5">
@@ -413,6 +440,56 @@ function ModalDetalleDia({ dia, cerrar }: { dia: SeguimientoPacienteNutricionist
 }
 
 /* Indicador visual con barra de nivel */
+function ResumenSintomasPaciente({ sintomas }: { sintomas: SeguimientoPacienteNutricionista['seguimiento_sintomas'] }) {
+    const ultimo = sintomas.registro_hoy ?? sintomas.ultimos_registros[0] ?? null;
+    const registro = (ultimo ?? {}) as Record<string, unknown>;
+    const indicadores = sintomas.indicadores;
+    const hallazgos = [
+        indicadores.hambre_nocturna_frecuente === true && 'Hambre nocturna frecuente',
+        indicadores.ansiedad_comida_frecuente === true && 'Ansiedad por comida frecuente',
+        indicadores.antojos_dulces_frecuentes === true && 'Antojos dulces frecuentes',
+        indicadores.hinchazon_frecuente === true && 'Hinchazón frecuente',
+        indicadores.baja_energia_frecuente === true && 'Energía baja frecuente',
+        indicadores.sueno_deficiente_frecuente === true && 'Sueño deficiente frecuente',
+        indicadores.actividad_fisica_baja === true && 'Actividad física baja',
+    ].filter(Boolean) as string[];
+    const datos: Array<[string, unknown]> = [
+        ['Energía', registro.nivel_energia],
+        ['Hambre', registro.hambre_durante_dia],
+        ['Ansiedad', registro.ansiedad_por_comida],
+        ['Hinchazón', registro.hinchazon_abdominal],
+        ['Sueño', registro.calidad_sueno],
+        ['Actividad', registro.actividad_fisica],
+    ];
+
+    return (
+        <section className="overflow-hidden rounded-xl border border-surface-border dark:border-surface-border-dark">
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-surface-border bg-category-fruits/[0.035] px-4 py-3 dark:border-surface-border-dark dark:bg-category-fruits/[0.045]">
+                <div className="flex items-start gap-2.5">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-category-fruits/15 text-category-fruits"><HeartPulse size={15} strokeWidth={1.8}/></div>
+                    <div>
+                        <h4 className="text-[12px] font-bold text-ink dark:text-ink-dark">Check-ins de bienestar de la paciente</h4>
+                        <p className="mt-0.5 text-[9.5px] text-ink-muted dark:text-ink-muted-dark">Registros enviados desde “¿Cómo estuvo tu día?” y usados como contexto para el seguimiento.</p>
+                    </div>
+                </div>
+                <span className="rounded-lg bg-surface-card px-2.5 py-1 text-[9px] font-bold text-ink-muted dark:bg-surface-card-dark dark:text-ink-muted-dark">{texto(indicadores.registros_ultimos_7_dias)} recientes</span>
+            </div>
+            {!ultimo ? (
+                <p className="px-4 py-5 text-center text-[11px] italic text-ink-muted dark:text-ink-muted-dark">La paciente aún no registró un check-in de bienestar.</p>
+            ) : (
+                <div className="space-y-3 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-[11px] font-bold text-ink dark:text-ink-dark">Último registro: {fechaDia(String(registro.fecha_registro ?? ''))}</p><span className="text-[9.5px] text-ink-muted dark:text-ink-muted-dark">Información declarada por la paciente</span></div>
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                        {datos.map(([etiqueta, valor]) => <div key={etiqueta} className="rounded-lg bg-black/[0.025] px-3 py-2 dark:bg-white/[0.035]"><p className="text-[8.5px] font-semibold uppercase tracking-wide text-ink-muted/70 dark:text-ink-muted-dark/70">{etiqueta}</p><p className="mt-0.5 text-[11px] font-bold capitalize text-ink dark:text-ink-dark">{texto(valor)}</p></div>)}
+                    </div>
+                    {registro.observaciones ? <div className="rounded-lg border border-surface-border px-3 py-2.5 dark:border-surface-border-dark"><p className="text-[8.5px] font-bold uppercase tracking-wide text-ink-muted dark:text-ink-muted-dark">Observación de la paciente</p><p className="mt-1 text-[10.5px] leading-relaxed text-ink dark:text-ink-dark">{String(registro.observaciones)}</p></div> : null}
+                    {hallazgos.length > 0 ? <div className="flex flex-wrap gap-1.5">{hallazgos.map(hallazgo => <span key={hallazgo} className="rounded-full bg-brand-orange/10 px-2.5 py-1 text-[9px] font-semibold text-brand-orange">{hallazgo}</span>)}</div> : <p className="text-[10px] text-ink-muted dark:text-ink-muted-dark">Sin patrones frecuentes identificados con los registros disponibles.</p>}
+                </div>
+            )}
+        </section>
+    );
+}
+
 function IndicadorVisual({ label, valor, tipo }: { label: string; valor: unknown; tipo: 'porcentaje' | 'nivel' }) {
     const escalas: Record<string, Record<string, number>> = {
         agrado: { no_me_gusto: 25, neutral: 55, me_gusto: 100 },

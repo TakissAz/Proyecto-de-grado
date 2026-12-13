@@ -4,10 +4,10 @@ import { useEffect, useMemo, useState } from 'react';
 export type RoleWelcomePreloaderProps = { userName?: string; userId?: number|string; role?: string; show?: boolean; durationMs?: number; forceShow?: boolean; onFinish?: () => void };
 
 const configs = {
-  administrador: { panel:'Panel general del sistema', preparing:'Preparando métricas y actividad...', accent:'text-category-dairy', bg:'from-category-dairy/20 via-white to-brand-green/10 dark:via-[#171b21]', icons:[Settings, Activity, TrendingUp] },
-  endocrinologo: { panel:'Panel de Endocrinología', preparing:'Preparando información clínica...', accent:'text-info', bg:'from-info/20 via-white to-brand-green/10 dark:via-[#171b21]', icons:[Stethoscope, HeartPulse, Activity] },
+  administrador: { panel:'Panel general del sistema', preparing:'Preparando métricas y actividad...', accent:'text-brand-green-dark dark:text-brand-green', bg:'from-brand-green/20 via-white to-brand-green-soft/30 dark:via-[#171b21]', icons:[Settings, Activity, TrendingUp] },
+  endocrinologo: { panel:'Panel de Endocrinología', preparing:'Preparando información clínica...', accent:'text-brand-orange', bg:'from-brand-orange/20 via-white to-brand-orange/[.05] dark:via-[#171b21]', icons:[Stethoscope, HeartPulse, Activity] },
   nutricionista: { panel:'Panel de Nutrición', preparing:'Preparando planificación nutricional...', accent:'text-brand-green', bg:'from-brand-green/20 via-white to-brand-orange/10 dark:via-[#171b21]', icons:[Leaf, Utensils, TrendingUp] },
-  paciente: { panel:'Tu espacio de seguimiento nutricional', preparing:'Organizando tu bienestar de hoy...', accent:'text-brand-green', bg:'from-brand-green/20 via-white to-info/10 dark:via-[#171b21]', icons:[HeartPulse, CalendarCheck, TrendingUp] },
+  paciente: { panel:'Tu espacio de seguimiento nutricional', preparing:'Organizando tu bienestar de hoy...', accent:'text-brand-patient dark:text-brand-patient-light', bg:'from-brand-patient/20 via-white to-brand-patient/[.05] dark:via-[#171b21]', icons:[HeartPulse, CalendarCheck, TrendingUp] },
 };
 
 export default function RoleWelcomePreloader({ userName, userId='anon', role='usuario', show=true, durationMs=2800, forceShow=false, onFinish }:RoleWelcomePreloaderProps) {

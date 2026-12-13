@@ -9,7 +9,9 @@ $favorecidas = collect($contexto['recetas_bien_aceptadas'] ?? [])->map(fn ($x) =
     ->concat(collect($analitica['recetas_aceptadas'] ?? [])->map(fn ($x) => ['nombre' => $x['nombre'] ?? null, 'motivo' => 'Aceptación favorable observada en el seguimiento.']))->filter(fn ($x) => $x['nombre'])->unique('nombre')->values();
 $revisar = collect($contexto['recetas_a_evitar'] ?? [])->map(fn ($x) => ['nombre' => $x['nombre'] ?? null, 'motivo' => $x['motivo'] ?? 'Requiere revisión antes de repetir.'])
     ->concat(collect($analitica['recetas_problematicas'] ?? [])->map(fn ($x) => ['nombre' => $x['nombre'] ?? null, 'motivo' => ! empty($x['motivos']) ? implode(', ', array_map(fn ($m) => str_replace('_', ' ', $m), $x['motivos'])) : 'Baja aceptación o dificultad reportada.']))->filter(fn ($x) => $x['nombre'])->unique('nombre')->values();
-$ingredientes = collect($contexto['ingredientes_no_conseguidos'] ?? [])->concat(collect(data_get($analitica, 'problemas_practicos.ingredientes_no_conseguidos', [])))->pluck('nombre')->filter()->unique()->values();
+$ingredientesDetallados = collect($contexto['ingredientes_no_conseguidos'] ?? [])->filter(fn ($item) => ! empty($item['nombre']))->values();
+$ingredientes = $ingredientesDetallados->concat(collect(data_get($analitica, 'problemas_practicos.ingredientes_no_conseguidos', [])))->pluck('nombre')->filter()->unique()->values();
+$ingredientesSinDetalle = collect($contexto['ingredientes_no_conseguidos_sin_detalle'] ?? [])->values();
 $dificiles = collect($contexto['recetas_dificiles'] ?? [])->concat(collect(data_get($analitica, 'problemas_practicos.recetas_dificiles', [])))->pluck('nombre')->filter()->unique()->values();
 $saciedad = collect(array_keys($contexto['necesita_mas_saciedad'] ?? []))->map(fn ($x) => ucfirst(str_replace('_', ' ', $x)));
 $sintomas = collect(['hambre_nocturna_frecuente' => 'Hambre nocturna frecuente', 'ansiedad_comida_frecuente' => 'Ansiedad por comida', 'antojos_dulces_frecuentes' => 'Antojos dulces frecuentes', 'hinchazon_frecuente' => 'Hinchazón frecuente'])->filter(fn ($label, $key) => (bool) ($contexto[$key] ?? false))->values();
@@ -37,6 +39,10 @@ $estado = ucfirst(str_replace('_', ' ', (string) ($contexto['estado_periodo'] ??
 
 <h2>3. Barreras y señales consideradas</h2>
 <table class="grid"><tr><th>Ingredientes no conseguidos</th><th>Preparaciones difíciles</th><th>Tiempos que necesitan más saciedad</th><th>Síntomas frecuentes</th></tr><tr><td>@forelse($ingredientes as $item)<span class="tag">{{ $item }}</span>@empty Sin registros @endforelse</td><td>@forelse($dificiles as $item)<span class="tag">{{ $item }}</span>@empty Sin registros @endforelse</td><td>@forelse($saciedad as $item)<span class="tag">{{ $item }}</span>@empty Sin registros @endforelse</td><td>@forelse($sintomas as $item)<span class="tag">{{ $item }}</span>@empty Sin registros @endforelse</td></tr></table>
+
+<h2>Detalle verificable de ingredientes no conseguidos</h2>
+@if($ingredientesDetallados->isEmpty())<p class="muted">Sin ingredientes específicos registrados por la paciente.</p>@else<table class="grid"><thead><tr><th>Ingrediente</th><th>Comida y fecha</th><th>Motivo informado</th></tr></thead><tbody>@foreach($ingredientesDetallados as $item)<tr><td><b>{{ $item['nombre'] }}</b></td><td>{{ ucfirst((string) ($item['comida'] ?? 'Comida')) }}{{ !empty($item['fecha']) ? ' · '.\Illuminate\Support\Carbon::parse($item['fecha'])->format('d/m/Y') : '' }}</td><td>{{ $item['motivo'] ?: 'Sin motivo adicional.' }}</td></tr>@endforeach</tbody></table>@endif
+@if($ingredientesSinDetalle->isNotEmpty())<p class="muted"><b>Registros anteriores:</b> {{ $ingredientesSinDetalle->count() }} indicación(es) de faltantes sin ingrediente especificado. No se usan para excluir alimentos ni sugerir sustituciones concretas.</p>@endif
 
 <h2>4. Orientaciones profesionales consideradas</h2>
 @if($recomendaciones->isEmpty())<p class="muted">No existen orientaciones profesionales adicionales registradas.</p>@else<ul>@foreach($recomendaciones as $item)<li>{{ $item }}</li>@endforeach</ul>@endif

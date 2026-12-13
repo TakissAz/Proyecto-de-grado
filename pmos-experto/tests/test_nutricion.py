@@ -95,7 +95,7 @@ def test_respuesta_incluye_trazabilidad_y_reglas_activadas() -> None:
     assert trazabilidad["estado_validacion_experta"] == "pendiente"
     assert trazabilidad["version_motor_experto"] == "nutricion-base-v1"
     assert "NUT-RI-BAJO-IG" in trazabilidad["reglas_activadas"]
-    assert "NUT-PMOS-ANTIINFLAMATORIO" in trazabilidad["reglas_activadas"]
+    assert "NUT-SOMP-ANTIINFLAMATORIO" in trazabilidad["reglas_activadas"]
     assert "NUT-RESTRICCIONES-PACIENTE" in trazabilidad["reglas_activadas"]
     assert trazabilidad["explicacion_experta"]
 

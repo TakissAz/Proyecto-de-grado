@@ -18,7 +18,7 @@ class PersistenciaDiagnosticoExpertoService
             $this->trazabilidad($diagnostico->estado_validacion_experta, $trazabilidad),
             [
                 'diagnostico_confirmado' => $resultado['diagnostico_confirmado'] ?? false,
-                // El motor devuelve null cuando no hay un fenotipo de PMOS. La
+                // El motor devuelve null cuando no hay un fenotipo de SOMP. La
                 // columna es obligatoria, por lo que se conserva un valor
                 // clínicamente explícito en vez de provocar un error al guardar.
                 'fenotipo_pmos' => $resultado['fenotipo_pmos'] ?? 'no_clasificado',

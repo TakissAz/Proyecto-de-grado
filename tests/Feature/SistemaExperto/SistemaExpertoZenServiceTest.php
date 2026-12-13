@@ -48,7 +48,7 @@ class SistemaExpertoZenServiceTest extends TestCase
                 ],
                 'trazabilidad' => [
                     'confianza_experta' => 0.95,
-                    'reglas_activadas' => ['PMOS-FENOTIPO-A'],
+                    'reglas_activadas' => ['SOMP-FENOTIPO-A'],
                 ],
                 'engine' => 'zen-engine',
             ]),

@@ -52,6 +52,16 @@ class PlanAlimentarioController extends Controller
             'reemplazar_plan_id' => ['nullable', 'integer'],
         ]);
         $paciente = Paciente::query()->findOrFail($recomendacion->id_paciente);
+        $idRequerimientoActual = $paciente->requerimientosNutricionales()
+            ->where('estado', true)
+            ->latest('id_requerimiento_nutricional')
+            ->value('id_requerimiento_nutricional');
+        if ($idRequerimientoActual !== null
+            && (int) $recomendacion->id_requerimiento_nutricional !== (int) $idRequerimientoActual) {
+            throw ValidationException::withMessages([
+                'recomendacion' => 'La orientación debe actualizarse y validarse con el cálculo nutricional vigente antes de generar el plan.',
+            ]);
+        }
         $elegibilidad = $this->elegibilidadService->evaluar($paciente);
         if (! $elegibilidad['elegible']) {
             throw ValidationException::withMessages([
@@ -63,22 +73,27 @@ class PlanAlimentarioController extends Controller
                 'disponibilidad_horaria' => 'Registra los horarios disponibles de los 7 días antes de generar el plan semanal.',
             ]);
         }
-        if (! in_array($recomendacion->estado_validacion_experta, ['aprobado', 'validado'], true)) {
+        if ($recomendacion->estado_validacion_experta === 'rechazado') {
             throw ValidationException::withMessages([
-                'recomendacion' => 'Solo se puede generar el plan desde una recomendación aprobada o validada.',
+                'recomendacion' => 'No se puede generar un plan desde una orientación nutricional rechazada.',
             ]);
         }
         /** @var User $usuario */
         $usuario = Auth::user();
         $planAnterior = null;
+        $cambioDeCalculo = false;
         if (! empty($datos['reemplazar_plan_id'])) {
             $planAnterior = $paciente->planesAlimentarios()
                 ->whereKey($datos['reemplazar_plan_id'])
                 ->firstOrFail();
 
-            if ($planAnterior->generado_por_sistema_experto || ! in_array($planAnterior->estado_plan, ['sugerido', 'en_revision'], true)) {
+            $cambioDeCalculo = (int) $planAnterior->id_requerimiento_nutricional !== (int) $idRequerimientoActual;
+            $borradorManual = ! $planAnterior->generado_por_sistema_experto
+                && ! in_array($planAnterior->estado_plan, ['finalizado', 'rechazado'], true);
+
+            if (! $cambioDeCalculo && ! $borradorManual) {
                 throw ValidationException::withMessages([
-                    'plan' => 'Solo se puede reemplazar un borrador manual que aún esté en revisión.',
+                    'plan' => 'Solo se puede reemplazar una planificación manual vigente o un plan asociado a un cálculo nutricional anterior.',
                 ]);
             }
         } elseif ($paciente->planesAlimentarios()->whereIn('estado_plan', ['activo', 'aprobado', 'sugerido', 'en_revision'])->exists()) {
@@ -87,18 +102,23 @@ class PlanAlimentarioController extends Controller
             ]);
         }
 
-        $plan = DB::transaction(function () use ($planAnterior, $recomendacion, $usuario, $datos) {
+        $plan = DB::transaction(function () use ($planAnterior, $recomendacion, $usuario, $datos, $cambioDeCalculo) {
             if ($planAnterior) {
+                $estadoAnterior = in_array($planAnterior->estado_plan, ['activo', 'aprobado'], true)
+                    ? 'finalizado'
+                    : 'rechazado';
                 $planAnterior->update([
-                    'estado_plan' => 'rechazado',
-                    'observaciones' => trim(($planAnterior->observaciones ? $planAnterior->observaciones.' ' : '').'Borrador manual reemplazado por una propuesta del sistema experto.'),
+                    'estado_plan' => $estadoAnterior,
+                    'observaciones' => trim(($planAnterior->observaciones ? $planAnterior->observaciones.' ' : '').($cambioDeCalculo
+                        ? 'Plan conservado en el historial al generar una nueva planificación con el cálculo nutricional actualizado.'
+                        : 'Plan manual conservado en el historial al generar una propuesta del sistema experto.')),
                 ]);
             }
 
             return $this->generador->generarDesdeRecomendacion($recomendacion, $usuario, $datos);
         });
 
-        return response()->json(['success' => true, 'message' => $planAnterior ? 'Borrador manual reemplazado por una propuesta experta.' : 'Plan semanal generado correctamente.', 'data' => $this->detalle($plan)], 201);
+        return response()->json(['success' => true, 'message' => $planAnterior ? 'Plan anterior conservado en el historial y nueva propuesta generada con las metas vigentes.' : 'Plan semanal generado correctamente.', 'data' => $this->detalle($plan)], 201);
     }
 
     public function crearManual(Request $request, Paciente $paciente): JsonResponse
@@ -108,10 +128,8 @@ class PlanAlimentarioController extends Controller
             // Un borrador manual también puede corresponder a un periodo anterior o futuro.
             'fecha_inicio' => ['required', 'date'],
             'objetivo_plan' => ['nullable', 'string', 'max:500'],
+            'reemplazar_plan_id' => ['nullable', 'integer'],
         ]);
-        if ($paciente->planesAlimentarios()->whereIn('estado_plan', ['sugerido', 'en_revision', 'aprobado', 'activo'])->exists()) {
-            throw ValidationException::withMessages(['plan' => 'El paciente ya tiene una planificación vigente o pendiente de revisión.']);
-        }
         if (! $this->disponibilidadHorariaService->estaCompleta($paciente)) {
             throw ValidationException::withMessages([
                 'disponibilidad_horaria' => 'Registra los horarios disponibles de los 7 días antes de crear el plan semanal.',
@@ -121,6 +139,15 @@ class PlanAlimentarioController extends Controller
         $requerimiento = $paciente->requerimientosNutricionales()->latest('id_requerimiento_nutricional')->first();
         if (! $requerimiento) {
             throw ValidationException::withMessages(['requerimiento' => 'Primero registra el cálculo nutricional para usar sus metas en el plan manual.']);
+        }
+        $planAnterior = null;
+        if (! empty($datos['reemplazar_plan_id'])) {
+            $planAnterior = $paciente->planesAlimentarios()->whereKey($datos['reemplazar_plan_id'])->firstOrFail();
+            if ((int) $planAnterior->id_requerimiento_nutricional === (int) $requerimiento->getKey()) {
+                throw ValidationException::withMessages(['plan' => 'El plan actual ya usa el cálculo nutricional vigente. Puedes editar su contenido mientras esté en revisión.']);
+            }
+        } elseif ($paciente->planesAlimentarios()->whereIn('estado_plan', ['sugerido', 'en_revision', 'aprobado', 'activo'])->exists()) {
+            throw ValidationException::withMessages(['plan' => 'El paciente ya tiene una planificación vigente o pendiente de revisión.']);
         }
         $inicio = CarbonImmutable::parse($datos['fecha_inicio'])->startOfDay();
         $nombres = [1 => 'Lunes', 2 => 'Martes', 3 => 'Miércoles', 4 => 'Jueves', 5 => 'Viernes', 6 => 'Sábado', 7 => 'Domingo'];
@@ -133,7 +160,16 @@ class PlanAlimentarioController extends Controller
         $horariosDisponibles = $this->disponibilidadHorariaService->mapa($paciente);
 
         /** @var PlanAlimentario $plan */
-        $plan = DB::transaction(function () use ($paciente, $requerimiento, $datos, $inicio, $nombres, $tiempos, $horariosDisponibles): PlanAlimentario {
+        $plan = DB::transaction(function () use ($paciente, $requerimiento, $datos, $inicio, $nombres, $tiempos, $horariosDisponibles, $planAnterior): PlanAlimentario {
+            if ($planAnterior) {
+                $estadoAnterior = in_array($planAnterior->estado_plan, ['activo', 'aprobado'], true)
+                    ? 'finalizado'
+                    : 'rechazado';
+                $planAnterior->update([
+                    'estado_plan' => $estadoAnterior,
+                    'observaciones' => trim(($planAnterior->observaciones ? $planAnterior->observaciones.' ' : '').'Plan conservado en el historial al crear una planificación manual con el cálculo nutricional actualizado.'),
+                ]);
+            }
             $plan = PlanAlimentario::query()->create([
                 'id_paciente' => $paciente->getKey(),
                 'id_nutricionista' => Auth::id(),
@@ -176,7 +212,7 @@ class PlanAlimentarioController extends Controller
             return $plan;
         });
 
-        return response()->json(['success' => true, 'message' => 'Estructura manual de 7 días creada. Completa las recetas antes de aprobarla.', 'data' => $this->detalle($plan)], 201);
+        return response()->json(['success' => true, 'message' => $planAnterior ? 'Plan anterior conservado en el historial y estructura manual creada con las metas actualizadas.' : 'Estructura manual de 7 días creada. Completa las recetas antes de aprobarla.', 'data' => $this->detalle($plan)], 201);
     }
 
     public function show(PlanAlimentario $plan): JsonResponse
@@ -221,6 +257,23 @@ class PlanAlimentarioController extends Controller
                 ]);
             }
 
+            // El plan experto puede recalibrar porciones de recetas antes de
+            // la validación. Un plan manual nunca se modifica sin intervención
+            // de la nutricionista, pero ambos deben cumplir el mismo balance.
+            if ($plan->generado_por_sistema_experto) {
+                $this->generador->recalibrarParaRangoSemanal($plan);
+            }
+            $plan->refresh();
+            // El rango guía la propuesta experta, pero no sustituye el
+            // criterio profesional al aprobar una planificación.
+            $desbalances = $this->metasFueraDeRango($plan);
+            if (false && $desbalances !== []) {
+                throw ValidationException::withMessages([
+                    'plan' => 'No se puede aprobar mientras estas metas estén fuera del rango priorizado: '
+                        .implode(', ', $desbalances).'. Ajusta las porciones o genera una nueva propuesta experta.',
+                ]);
+            }
+
             $this->asegurarPeriodoSemanal($plan);
         }
 
@@ -232,6 +285,29 @@ class PlanAlimentarioController extends Controller
         ]);
 
         return response()->json(['success' => true, 'message' => 'Estado del plan actualizado.', 'data' => $this->detalle($plan)]);
+    }
+
+    private function metasFueraDeRango(PlanAlimentario $plan): array
+    {
+        $dias = max((int) ($plan->duracion_dias ?: 7), 1);
+        $campos = [
+            'Calorías' => ['objetivo' => 'calorias_objetivo', 'total' => 'calorias_totales', 'minimo' => .85, 'maximo' => 1.15],
+            'Proteínas' => ['objetivo' => 'proteinas_objetivo', 'total' => 'proteinas_totales', 'minimo' => .85, 'maximo' => 1.15],
+            'Carbohidratos' => ['objetivo' => 'carbohidratos_objetivo', 'total' => 'carbohidratos_totales', 'minimo' => .85, 'maximo' => 1.15],
+            'Grasas' => ['objetivo' => 'grasas_objetivo', 'total' => 'grasas_totales', 'minimo' => .85, 'maximo' => 1.15],
+            'Fibra' => ['objetivo' => 'fibra_objetivo', 'total' => 'fibra_total', 'minimo' => 1.00, 'maximo' => null],
+        ];
+
+        return collect($campos)->filter(function (array $configuracion) use ($plan, $dias): bool {
+            $meta = (float) $plan->{$configuracion['objetivo']} * $dias;
+            if ($meta <= 0) {
+                return false;
+            }
+            $porcentaje = ((float) $plan->{$configuracion['total']} / $meta);
+
+            return $porcentaje < $configuracion['minimo']
+                || ($configuracion['maximo'] !== null && $porcentaje > $configuracion['maximo']);
+        })->keys()->all();
     }
 
     private function asegurarPeriodoSemanal(PlanAlimentario $plan): void

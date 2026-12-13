@@ -100,7 +100,7 @@ class CompletarTodosLosPacientesSeeder extends Seeder
                 'diagnostico_confirmado'=>$pmos, 'diagnosticos_diferenciales_descartados'=>true,
                 'severidad_clinica'=>$pmos ? ['leve','moderada','severa'][$numero % 3] : 'no_clasificada',
                 'riesgo_metabolico'=>$ri ? 'alto' : 'bajo',
-                'conclusion_medica'=>$pmos ? 'Hallazgos compatibles con PMOS por criterios de Rotterdam.' : 'No reúne criterios diagnósticos para PMOS.',
+                'conclusion_medica'=>$pmos ? 'Hallazgos compatibles con SOMP por criterios de Rotterdam.' : 'No reúne criterios diagnósticos para SOMP.',
                 'recomendaciones_medicas'=>'Seguimiento endocrinológico y control metabólico periódico.',
                 'estado_validacion_experta'=>'aprobado', 'validado_por'=>$endocrinologo->id,
                 'fecha_validacion'=>$fecha, 'estado'=>'registrado', 'deleted_at'=>null]

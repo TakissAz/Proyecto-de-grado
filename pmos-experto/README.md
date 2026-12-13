@@ -1,4 +1,4 @@
-# PMOS Experto API
+# SOMP Experto API
 
 Microservicio experto basado en FastAPI y modelos de decisión JDM evaluados
 con ZEN Engine.
@@ -10,7 +10,7 @@ Durable Rules. La compatibilidad de `zen-engine` 0.53.0 fue validada en Windows
 con Python 3.13.6.
 
 Esta fase expone una API genérica capaz de evaluar cualquier modelo JDM válido.
-Incluye reglas clínicas iniciales para PMOS y resistencia a la insulina.
+Incluye reglas clínicas iniciales para SOMP y resistencia a la insulina.
 Todavía no contiene integración con Laravel ni modelos de Random Forest.
 
 ## Preparar el entorno
@@ -56,7 +56,7 @@ El endpoint de evaluación recibe:
 
 La respuesta incluye el resultado de ZEN Engine, una explicación básica y una
 lista vacía de reglas activadas hasta que exista trazabilidad real del modelo.
-## Diagnóstico PMOS Rotterdam
+## Diagnóstico SOMP Rotterdam
 
 El endpoint `POST /api/v1/diagnostico/pmos` evalúa los criterios Rotterdam con
 el modelo JDM `app/jdm/pmos_rotterdam.json`.
@@ -90,7 +90,7 @@ el modelo JDM `app/jdm/pmos_rotterdam.json`.
     "total_criterios_rotterdam": 3,
     "diagnostico_confirmado": true,
     "fenotipo_pmos": "A",
-    "conclusion": "Compatible con PMOS fenotipo A",
+    "conclusion": "Compatible con SOMP fenotipo A",
     "criterios_cumplidos": [
       "alteracion_ovulatoria",
       "hiperandrogenismo",
@@ -101,8 +101,8 @@ el modelo JDM `app/jdm/pmos_rotterdam.json`.
   "explicacion": [
     "La paciente cumple 3 criterio(s) de Rotterdam.",
     "Los diagnósticos diferenciales fueron descartados.",
-    "El diagnóstico de PMOS queda confirmado.",
-    "El patrón corresponde al fenotipo PMOS A."
+    "El diagnóstico de SOMP queda confirmado.",
+    "El patrón corresponde al fenotipo SOMP A."
   ],
   "engine": "zen-engine",
   "version_modelo": "pmos-rotterdam-v1"
@@ -185,7 +185,7 @@ python -m pytest
 ```
 ## Trazabilidad experta
 
-Los endpoints PMOS y RI mantienen `resultado`, `explicacion`, `engine` y
+Los endpoints SOMP y RI mantienen `resultado`, `explicacion`, `engine` y
 `version_modelo`, y agregan `trazabilidad` con campos preparados para Laravel:
 `generado_por_motor_experto`, `hechos_utilizados`, `reglas_activadas`,
 `explicacion_experta`, `recomendaciones_expertas`, `confianza_experta`,
@@ -193,7 +193,7 @@ Los endpoints PMOS y RI mantienen `resultado`, `explicacion`, `engine` y
 `estado_validacion_experta`. La fecha usa ISO 8601 UTC y el estado inicial es
 `pendiente`.
 
-### Respuesta PMOS con trazabilidad
+### Respuesta SOMP con trazabilidad
 
 ```json
 {
@@ -201,7 +201,7 @@ Los endpoints PMOS y RI mantienen `resultado`, `explicacion`, `engine` y
   "trazabilidad": {
     "generado_por_motor_experto": true,
     "hechos_utilizados": {"cumple_alteracion_ovulatoria": true},
-    "reglas_activadas": ["PMOS-HIPERANDROGENISMO", "PMOS-ROTTERDAM-CONFIRMADO", "PMOS-FENOTIPO-A"],
+    "reglas_activadas": ["SOMP-HIPERANDROGENISMO", "SOMP-ROTTERDAM-CONFIRMADO", "SOMP-FENOTIPO-A"],
     "explicacion_experta": ["La paciente cumple 3 criterio(s) de Rotterdam."],
     "recomendaciones_expertas": ["Validar el resultado del motor experto con el profesional tratante."],
     "confianza_experta": 0.95,
@@ -257,7 +257,7 @@ Ejemplo resumido de respuesta:
     "conclusion": "Recomendacion nutricional base orientada por resistencia a la insulina."
   },
   "trazabilidad": {
-    "reglas_activadas": ["NUT-RI-BAJO-IG", "NUT-PMOS-ANTIINFLAMATORIO"],
+    "reglas_activadas": ["NUT-RI-BAJO-IG", "NUT-SOMP-ANTIINFLAMATORIO"],
     "confianza_experta": 0.8,
     "estado_validacion_experta": "pendiente"
   },

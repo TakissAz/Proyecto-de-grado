@@ -32,14 +32,14 @@ const TOPBAR_TEMA: Record<RolActivo, { wrapper: string; notifBtn: string; rolCol
         rolColor: 'text-brand-orange',
     },
     paciente: {
-        wrapper:  'border-category-dairy/15 bg-category-dairy/[0.06] dark:border-surface-border-dark dark:bg-surface-card-dark',
-        notifBtn: 'text-category-dairy',
-        rolColor: 'text-category-dairy',
+        wrapper:  'border-brand-patient/15 bg-brand-patient/[0.05] dark:border-surface-border-dark dark:bg-surface-card-dark',
+        notifBtn: 'text-brand-patient dark:text-brand-patient-light',
+        rolColor: 'text-brand-patient dark:text-brand-patient-light',
     },
     administrador: {
-        wrapper:  'border-category-dairy/15 bg-category-dairy/[0.04] dark:border-surface-border-dark dark:bg-surface-card-dark',
-        notifBtn: 'text-category-dairy',
-        rolColor: 'text-category-dairy',
+        wrapper:  'border-brand-green/15 bg-brand-green/[0.04] dark:border-surface-border-dark dark:bg-surface-card-dark',
+        notifBtn: 'text-brand-green-dark dark:text-brand-green',
+        rolColor: 'text-brand-green-dark dark:text-brand-green',
     },
 };
 

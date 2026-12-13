@@ -21,6 +21,7 @@ class DashboardController extends Controller
             'paciente' => $data['paciente'],
             'planAlimentario' => $data['planAlimentario'],
             'resumenAdherencia' => $data['resumenAdherencia'],
+            'seguimientoNutricional' => $data['seguimientoNutricional'],
             'progresoPaciente' => $data['progresoPaciente'],
             'listaCompras' => $data['listaCompras'],
             'seguimientoSintomas' => $data['seguimientoSintomas'],
@@ -39,6 +40,7 @@ class DashboardController extends Controller
             'paciente' => $data['paciente'],
             'planAlimentario' => $data['planAlimentario'],
             'resumenAdherencia' => $data['resumenAdherencia'],
+            'seguimientoNutricional' => $data['seguimientoNutricional'],
             'seguimientoSintomas' => $data['seguimientoSintomas'],
             'disponibilidadHoraria' => $data['disponibilidadHoraria'],
         ]);

@@ -26,7 +26,7 @@ export default function TarjetaEcografia({ ecografia, idPaciente, onRegistrar, o
                     </div>
                 </div>
                 <p className="text-[12px] text-ink-muted dark:text-ink-muted-dark mb-4 leading-relaxed">
-                    No se ha registrado evaluación ecográfica. Necesaria para evaluar morfología ovárica en el diagnóstico PMOS.
+                    No se ha registrado evaluación ecográfica. Necesaria para evaluar morfología ovárica en el diagnóstico SOMP.
                 </p>
                 <Boton variante="primary" tamano="sm" onClick={onRegistrar}>
                     <Plus size={13} strokeWidth={1.8} /> Registrar ecografía
@@ -49,7 +49,7 @@ export default function TarjetaEcografia({ ecografia, idPaciente, onRegistrar, o
                         <div className="flex items-center gap-2">
                             <h3 className="text-[13px] font-bold text-ink dark:text-ink-dark">Evaluación ecográfica</h3>
                             <Badge color={compatible ? 'orange' : 'green'}>
-                                {compatible ? 'Compatible PMOS' : 'Sin hallazgos'}
+                                {compatible ? 'Compatible SOMP' : 'Sin hallazgos'}
                             </Badge>
                         </div>
                         {(ecografia as any).created_at && (
@@ -112,7 +112,7 @@ export default function TarjetaEcografia({ ecografia, idPaciente, onRegistrar, o
 
             {/* Hallazgos */}
             <div className="flex flex-wrap gap-1.5">
-                {compatible && <Badge color="orange">Morfología compatible PMOS</Badge>}
+                {compatible && <Badge color="orange">Morfología compatible SOMP</Badge>}
                 {ecografia.distribucion_periferica && <Badge color="orange">Distribución periférica</Badge>}
                 {ecografia.volumen_ovario_derecho != null && ecografia.volumen_ovario_derecho >= 10 && <Badge color="orange">Vol. OD ≥ 10 mL</Badge>}
                 {ecografia.volumen_ovario_izquierdo != null && ecografia.volumen_ovario_izquierdo >= 10 && <Badge color="orange">Vol. OI ≥ 10 mL</Badge>}
@@ -123,7 +123,7 @@ export default function TarjetaEcografia({ ecografia, idPaciente, onRegistrar, o
 
             {/* Interpretación */}
             <p className={clsx('text-[12px] font-medium', compatible ? 'text-brand-orange' : 'text-ink-muted dark:text-ink-muted-dark')}>
-                {compatible ? 'Hallazgos ecográficos compatibles con morfología ovárica PMOS.' : 'Sin hallazgos ecográficos compatibles registrados.'}
+                {compatible ? 'Hallazgos ecográficos compatibles con morfología ovárica SOMP.' : 'Sin hallazgos ecográficos compatibles registrados.'}
             </p>
 
             {ecografia.observaciones && (
@@ -175,7 +175,7 @@ function GraficoOvarios({ volOD, volOI, folOD, folOI }: { volOD?: number | null;
                                 <p className="text-[8px] text-ink-muted dark:text-ink-muted-dark">OI</p>
                             </div>
                         </div>
-                        <p className="text-[8px] text-ink-muted/50 dark:text-ink-muted-dark/50 mt-0.5">≥12 folículos = criterio PMOS</p>
+                        <p className="text-[8px] text-ink-muted/50 dark:text-ink-muted-dark/50 mt-0.5">≥12 folículos = criterio SOMP</p>
                     </div>
                 )}
             </div>

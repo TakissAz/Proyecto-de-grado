@@ -26,7 +26,7 @@ class PerfilNutricionalPacienteSeeder extends Seeder
                 ['id_paciente' => $paciente->id_paciente, 'fecha_consulta' => '2026-08-18'],
                 [
                     'id_nutricionista' => $nutricionista->id,
-                    'motivo_consulta' => 'Control de peso, mejora de resistencia a la insulina y organización de la alimentación asociada a PMOS.',
+                    'motivo_consulta' => 'Control de peso, mejora de resistencia a la insulina y organización de la alimentación asociada a SOMP.',
                     'estado_consulta' => 'abierta',
                     'observaciones_generales' => 'Paciente motivada. Se prioriza adherencia, bajo índice glucémico, fibra y distribución regular de cuatro comidas.',
                     'estado' => true,

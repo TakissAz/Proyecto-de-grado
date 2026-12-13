@@ -21,7 +21,7 @@ class ValidarResultadoExpertoController extends Controller
 
         return $this->respuesta(
             $diagnostico,
-            'El resultado experto de PMOS fue validado correctamente.'
+            'El resultado experto de SOMP fue validado correctamente.'
         );
     }
 

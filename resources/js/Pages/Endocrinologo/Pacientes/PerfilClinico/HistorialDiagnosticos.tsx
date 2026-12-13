@@ -47,7 +47,7 @@ export default function HistorialDiagnosticos({ paciente, pmos, resistencia_insu
             </div>
 
             <div className="grid gap-5 xl:grid-cols-2">
-                <BloqueHistorial tipo="PMOS" descripcion="Versiones, correcciones y evidencia clínica de los criterios de Rotterdam." icono={<Stethoscope size={17} />} color="green" registros={pmos} rutaReporte={`/endocrinologo/pacientes/${id}/diagnostico/pmos`} />
+                <BloqueHistorial tipo="SOMP" descripcion="Versiones, correcciones y evidencia clínica de los criterios de Rotterdam." icono={<Stethoscope size={17} />} color="green" registros={pmos} rutaReporte={`/endocrinologo/pacientes/${id}/diagnostico/pmos`} />
                 <BloqueHistorial tipo="Resistencia a la insulina" descripcion="Versiones, cambios metabólicos y decisiones clínicas registradas." icono={<FileText size={17} />} color="orange" registros={resistencia_insulina} rutaReporte={`/endocrinologo/pacientes/${id}/diagnostico/resistencia-insulina`} />
             </div>
         </div>

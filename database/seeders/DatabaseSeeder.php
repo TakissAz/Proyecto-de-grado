@@ -24,7 +24,10 @@ class DatabaseSeeder extends Seeder
             ProgresoReportesNutricionistaSeeder::class,
             CompletarTodosLosPacientesSeeder::class,
             CompletarComponentesPlanesSeeder::class,
+            HistorialTresMesesPacientesSeeder::class,
+            HistorialEndocrinologicoPacientesSeeder::class,
             FotosPerfilPacientesSeeder::class,
+            NormalizarDatosDemostracionSeeder::class,
         ]);
     }
 }

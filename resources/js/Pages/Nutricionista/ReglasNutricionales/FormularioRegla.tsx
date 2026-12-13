@@ -13,6 +13,7 @@ export interface ReglaNutricional {
   condicion_valor: unknown[] | string | number | null;
   resultado: Record<string, number | string>;
   prioridad: number;
+  estado: boolean;
   descripcion: string | null;
   fuente: string | null;
 }
@@ -23,7 +24,7 @@ interface DatosFormulario {
   descripcion: string; fuente: string; ajuste_calorico: number | string;
   porcentaje_proteinas: number | string; porcentaje_carbohidratos: number | string;
   porcentaje_grasas: number | string; fibra_diaria: number | string;
-  calorias_minimas: number | string; observacion_resultado: string;
+  calorias_minimas: number | string; observacion_resultado: string; conclusion_resultado: string; recomendacion_resultado: string;
 }
 
 const inicial = (regla?: ReglaNutricional): DatosFormulario => ({
@@ -35,6 +36,7 @@ const inicial = (regla?: ReglaNutricional): DatosFormulario => ({
   porcentaje_carbohidratos: regla?.resultado?.porcentaje_carbohidratos ?? '', porcentaje_grasas: regla?.resultado?.porcentaje_grasas ?? '',
   fibra_diaria: regla?.resultado?.fibra_diaria ?? '', calorias_minimas: regla?.resultado?.calorias_minimas ?? '',
   observacion_resultado: String(regla?.resultado?.observacion ?? ''),
+  conclusion_resultado: String(regla?.resultado?.conclusion ?? ''), recomendacion_resultado: String(regla?.resultado?.recomendacion ?? ''),
 });
 
 export default function FormularioRegla({ regla }: { regla?: ReglaNutricional }) {
@@ -66,10 +68,10 @@ export default function FormularioRegla({ regla }: { regla?: ReglaNutricional })
         <p className="mb-4 text-[11px] text-ink-muted dark:text-ink-muted-dark">Define la condición clínica sin escribir JSON.</p>
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           <CampoSelect label="Grupo de decisión" value={data.tipo_regla} onChange={e => setData('tipo_regla', e.target.value)} error={error('tipo_regla')}>
-            <option value="ajuste_calorico">Ajuste calórico</option><option value="distribucion_macros">Distribución de macros</option><option value="limite_calorico">Límite de seguridad</option><option value="orientacion_clinica">Orientación clínica</option>
+            <option value="ajuste_calorico">Ajuste calórico</option><option value="distribucion_macros">Distribución de macros</option><option value="limite_calorico">Límite de seguridad</option><option value="orientacion_clinica">Orientación clínica</option><option value="seguimiento_nutricional">Seguimiento nutricional</option>
           </CampoSelect>
           <CampoSelect label="Dato evaluado" value={data.condicion_campo} onChange={e => setData('condicion_campo', e.target.value)} error={error('condicion_campo')}>
-            <option value="objetivo_principal">Objetivo principal</option><option value="nivel_actividad">Nivel de actividad</option><option value="edad">Edad</option><option value="peso">Peso</option><option value="talla">Talla</option><option value="imc">IMC</option><option value="calorias_objetivo">Calorías preliminares</option><option value="diagnostico_pmos_confirmado">PMOS confirmado</option><option value="resistencia_insulina_confirmada">Resistencia a la insulina confirmada</option><option value="grado_resistencia">Grado de resistencia</option><option value="riesgo_metabolico_pmos">Riesgo metabólico de PMOS</option>
+            <option value="objetivo_principal">Objetivo principal</option><option value="nivel_actividad">Nivel de actividad</option><option value="edad">Edad</option><option value="peso">Peso</option><option value="talla">Talla</option><option value="imc">IMC</option><option value="calorias_objetivo">Calorías preliminares</option><option value="diagnostico_pmos_confirmado">SOMP confirmado</option><option value="resistencia_insulina_confirmada">Resistencia a la insulina confirmada</option><option value="grado_resistencia">Grado de resistencia</option><option value="riesgo_metabolico_pmos">Riesgo metabólico de SOMP</option><option value="riesgo_diabetes">Riesgo de diabetes</option><option value="riesgo_cardiometabolico">Riesgo cardiometabólico</option><option value="seguimiento_diario_calorias_porcentaje">Seguimiento diario: energía (%)</option><option value="seguimiento_diario_proteinas_porcentaje">Seguimiento diario: proteínas (%)</option><option value="seguimiento_diario_carbohidratos_porcentaje">Seguimiento diario: carbohidratos (%)</option><option value="seguimiento_diario_grasas_porcentaje">Seguimiento diario: grasas (%)</option><option value="seguimiento_diario_fibra_porcentaje">Seguimiento diario: fibra (%)</option><option value="seguimiento_semanal_calorias_porcentaje">Seguimiento semanal: energía (%)</option><option value="seguimiento_semanal_proteinas_porcentaje">Seguimiento semanal: proteínas (%)</option><option value="seguimiento_semanal_carbohidratos_porcentaje">Seguimiento semanal: carbohidratos (%)</option><option value="seguimiento_semanal_grasas_porcentaje">Seguimiento semanal: grasas (%)</option><option value="seguimiento_semanal_fibra_porcentaje">Seguimiento semanal: fibra (%)</option>
           </CampoSelect>
           <CampoSelect label="Comparación" value={data.condicion_operador} onChange={e => setData('condicion_operador', e.target.value)} error={error('condicion_operador')}>
             <option value="=">Es igual a</option><option value="!=">Es diferente de</option><option value=">">Es mayor que</option><option value=">=">Es mayor o igual</option><option value="<">Es menor que</option><option value="<=">Es menor o igual</option><option value="in">Está entre estos valores</option><option value="not_in">No está entre estos valores</option><option value="default">Regla por defecto</option>
@@ -91,6 +93,8 @@ export default function FormularioRegla({ regla }: { regla?: ReglaNutricional })
           <Campo label="Fibra diaria (g)" type="number" min={0} max={100} step="0.01" value={data.fibra_diaria} onChange={e => setData('fibra_diaria', e.target.value)} error={error('fibra_diaria')} />
           <Campo label="Calorías mínimas" type="number" min={800} max={3000} step="1" value={data.calorias_minimas} onChange={e => setData('calorias_minimas', e.target.value)} error={error('calorias_minimas')} />
           <Campo label="Explicación del resultado" maxLength={500} value={data.observacion_resultado} onChange={e => setData('observacion_resultado', e.target.value)} error={error('observacion_resultado')} wrapperClassName="sm:col-span-2 lg:col-span-3" />
+          <Campo label="Conclusión de seguimiento" maxLength={500} value={data.conclusion_resultado} onChange={e => setData('conclusion_resultado', e.target.value)} error={error('conclusion_resultado')} wrapperClassName="sm:col-span-2 lg:col-span-3" />
+          <Campo label="Recomendación para revisión profesional" maxLength={500} value={data.recomendacion_resultado} onChange={e => setData('recomendacion_resultado', e.target.value)} error={error('recomendacion_resultado')} wrapperClassName="sm:col-span-2 lg:col-span-3" />
         </div>
       </section>
 

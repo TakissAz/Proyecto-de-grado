@@ -3,7 +3,7 @@ import clsx from 'clsx';
 import { useState } from 'react';
 import type { AnaliticaEvolucion } from '@/Components/nutricionista/analitica/AnaliticaEvolucionPanel';
 
-interface Item { nombre: string; motivo?: string }
+interface Item { nombre: string; motivo?: string; fecha?: string | null; comida?: string | null }
 export interface ContextoAjustePlan {
     estado_periodo?: 'sin_plan' | 'no_iniciado' | 'sin_registros' | 'en_curso' | 'finalizado';
     id_plan_considerado: number | null;
@@ -11,6 +11,7 @@ export interface ContextoAjustePlan {
     recetas_bien_aceptadas: Item[];
     recetas_a_evitar: Item[];
     ingredientes_no_conseguidos: Item[];
+    ingredientes_no_conseguidos_sin_detalle?: Item[];
     necesita_mas_saciedad: Record<string, boolean>;
     recomendaciones_nutricionista: string[];
     resumen_ajuste: string[];
@@ -35,7 +36,15 @@ export default function ResumenAjustePlanCard({ contexto, analitica, pacienteId 
     const unicos = (items: string[]) => [...new Set(items.filter(Boolean))];
     const favorecidas = unicos([...contexto.recetas_bien_aceptadas.map(x => x.nombre), ...(analitica?.recetas_aceptadas.map(x => x.nombre) ?? [])]);
     const revisar = unicos([...contexto.recetas_a_evitar.map(x => x.nombre), ...(analitica?.recetas_problematicas.map(x => x.nombre) ?? [])]);
-    const ingredientes = unicos([...(contexto.ingredientes_no_conseguidos.map(x => x.nombre)), ...(analitica?.problemas_practicos.ingredientes_no_conseguidos.map(x => x.nombre) ?? [])]);
+    const etiquetaIngrediente = (item: Item) => {
+        const contextoRegistro = [item.comida ? item.comida.charAt(0).toUpperCase() + item.comida.slice(1) : null, item.fecha].filter(Boolean).join(', ');
+        return [item.nombre, contextoRegistro && `(${contextoRegistro})`, item.motivo && `— ${item.motivo}`].filter(Boolean).join(' ');
+    };
+    const ingredientes = unicos([...(contexto.ingredientes_no_conseguidos.map(etiquetaIngrediente)), ...(analitica?.problemas_practicos.ingredientes_no_conseguidos.map(x => x.nombre) ?? [])]);
+    const ingredientesSinDetalle = unicos((contexto.ingredientes_no_conseguidos_sin_detalle ?? []).map(item => {
+        const contextoRegistro = [item.comida ? item.comida.charAt(0).toUpperCase() + item.comida.slice(1) : null, item.fecha].filter(Boolean).join(', ');
+        return [item.nombre, contextoRegistro && `(${contextoRegistro})`].filter(Boolean).join(' ');
+    }));
     const dificiles = unicos(analitica?.problemas_practicos.recetas_dificiles.map(x => x.nombre) ?? []);
 
     return (
@@ -51,7 +60,7 @@ export default function ResumenAjustePlanCard({ contexto, analitica, pacienteId 
                     <p className="text-[10.5px] text-ink-muted dark:text-ink-muted-dark">El próximo plan considerará el seguimiento reciente del paciente.</p>
                 </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-2"><div className="flex gap-2"><ResumenDato valor={favorecidas.length} texto="favorables" color="green"/><ResumenDato valor={revisar.length} texto="a revisar" color="orange"/><ResumenDato valor={ingredientes.length+dificiles.length} texto="dificultades" color="blue"/></div><a href={route('nutricionista.pacientes.reporte-ajuste-siguiente-plan-pdf', pacienteId)} target="_blank" className="inline-flex items-center gap-1.5 rounded-xl bg-brand-green px-3 py-2 text-[9px] font-bold text-white transition hover:bg-brand-green-dark"><Download size={13}/> Reporte PDF</a></div>
+                <div className="flex flex-wrap items-center gap-2"><div className="flex gap-2"><ResumenDato valor={favorecidas.length} texto="favorables" color="green"/><ResumenDato valor={revisar.length} texto="a revisar" color="orange"/><ResumenDato valor={ingredientes.length + ingredientesSinDetalle.length + dificiles.length} texto="dificultades" color="blue"/></div><a href={route('nutricionista.pacientes.reporte-ajuste-siguiente-plan-pdf', pacienteId)} target="_blank" className="inline-flex items-center gap-1.5 rounded-xl bg-brand-green px-3 py-2 text-[9px] font-bold text-white transition hover:bg-brand-green-dark"><Download size={13}/> Reporte PDF</a></div>
             </div>
 
             {/* Listas */}
@@ -63,8 +72,9 @@ export default function ResumenAjustePlanCard({ contexto, analitica, pacienteId 
             <button type="button" onClick={() => setMostrarDetalles(v => !v)} className="mt-4 flex w-full items-center justify-between rounded-xl border border-surface-border px-3.5 py-2.5 text-left transition hover:bg-black/[.02] dark:border-surface-border-dark dark:hover:bg-white/[.025]"><span><b className="block text-[10px] text-ink dark:text-ink-dark">{mostrarDetalles ? 'Ocultar contexto complementario' : 'Ver barreras, síntomas y recomendaciones'}</b><span className="text-[8.5px] text-ink-muted dark:text-ink-muted-dark">Información de apoyo para justificar los ajustes.</span></span><ChevronDown size={14} className={clsx('text-ink-muted transition-transform', mostrarDetalles && 'rotate-180')}/></button>
 
             {mostrarDetalles && <div className="mt-3 rounded-xl bg-black/[.015] p-3 dark:bg-white/[.015]">
-                <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
-                    <ListaChips titulo="Ingredientes no conseguidos" descripcion="Pueden requerir sustituciones accesibles." items={ingredientes} color="orange" icono="alerta" compacta />
+                <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-5">
+                    <ListaChips titulo="Ingredientes no conseguidos" descripcion="Selección exacta registrada por la paciente." items={ingredientes} color="orange" icono="alerta" compacta />
+                    <ListaChips titulo="Faltantes sin detalle" descripcion="Registro antiguo: no se asume ningún ingrediente." items={ingredientesSinDetalle} color="blue" icono="alerta" compacta />
                     <ListaChips titulo="Preparaciones difíciles" descripcion="Conviene simplificar su elaboración." items={dificiles} color="orange" icono="alerta" compacta />
                     <ListaChips titulo="Mayor saciedad" descripcion="Comidas donde se reportó hambre posterior." items={Object.keys(contexto.necesita_mas_saciedad)} color="blue" icono="comida" compacta />
                     <ListaChips titulo="Síntomas considerados" descripcion="Señales usadas para ajustar el siguiente plan." items={sintomas} color="blue" icono="comida" compacta />

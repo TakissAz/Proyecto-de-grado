@@ -11,7 +11,7 @@ use Throwable;
 class EjecutarDiagnosticoSistemaExpertoCommand extends Command
 {
     protected $signature = 'experto:ejecutar-diagnostico
-        {--pmos= : ID del diagnóstico PMOS}
+        {--pmos= : ID del diagnóstico SOMP}
         {--ri= : ID del diagnóstico de resistencia a la insulina}';
 
     protected $description = 'Evalúa con ZEN Engine y persiste el resultado experto';
@@ -47,14 +47,14 @@ class EjecutarDiagnosticoSistemaExpertoCommand extends Command
         $diagnostico = DiagnosticoPmos::query()->find($id);
 
         if ($diagnostico === null) {
-            $this->error("No existe el diagnóstico PMOS con ID {$id}.");
+            $this->error("No existe el diagnóstico SOMP con ID {$id}.");
             return false;
         }
 
         try {
             $diagnostico = $orquestador->evaluarYPersistirPmos($diagnostico);
             $this->line(sprintf(
-                'PMOS id=%s, confirmado=%s, fenotipo=%s, confianza=%s, validación=%s',
+                'SOMP id=%s, confirmado=%s, fenotipo=%s, confianza=%s, validación=%s',
                 $diagnostico->getKey(),
                 $this->booleano($diagnostico->diagnostico_confirmado),
                 $diagnostico->fenotipo_pmos ?? 'N/A',

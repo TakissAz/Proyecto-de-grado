@@ -118,7 +118,7 @@ class PacienteService
                 },
             ])
             ->where('log_name', '=', 'pacientes', 'and')
-            ->where('event', '!=', 'regularizacion_auditoria_historica');
+            ->whereIn('event', ['crear_paciente', 'actualizar_paciente', 'cambiar_estado_paciente']);
 
         if (! empty($filtros['paciente'])) {
             $query->where('subject_type', '=', Paciente::class, 'and')
@@ -184,6 +184,7 @@ class PacienteService
             'created_at_bolivia',
             $actividad->created_at?->copy()->timezone('America/La_Paz')->toIso8601String()
         );
+        $actividad->setAttribute('evento_legible', $this->eventoLegible($actividad->event));
         $actividad->setAttribute('cambios_legibles', $this->cambiosLegibles($actividad));
 
         // La vista recibe solo el resumen necesario y no el expediente clínico completo.
@@ -238,7 +239,18 @@ class PacienteService
             'direccion' => 'Dirección',
             'ocupacion' => 'Ocupación',
             'observaciones' => 'Observaciones',
+            'nombre_de_usuario' => 'Nombre de usuario',
+            'correo_de_usuario' => 'Correo de usuario',
         ][$campo] ?? ucfirst(str_replace('_', ' ', $campo));
+    }
+
+    private function eventoLegible(?string $evento): string
+    {
+        return [
+            'crear_paciente' => 'Expediente registrado',
+            'actualizar_paciente' => 'Información actualizada',
+            'cambiar_estado_paciente' => 'Estado del expediente',
+        ][$evento] ?? 'Actividad registrada';
     }
 
     private function valorAuditoriaLegible(string $campo, mixed $valor): string
@@ -352,8 +364,12 @@ class PacienteService
                 'observaciones' => $data['observaciones'] ?? null,
             ]);
 
-            $this->registrarActividad($paciente, 'crear_paciente', 'Paciente creado desde el modulo clinico.', [
-                'creado_por' => $actor?->id,
+            $this->registrarActividad($paciente, 'crear_paciente', 'Se registró el expediente de la paciente.', [
+                'attributes' => [
+                    'estado' => $paciente->estado,
+                    'origen_registro' => $paciente->origen_registro,
+                    'creado_por' => $actor?->id,
+                ],
             ]);
 
             return $this->cargar($paciente);
@@ -365,20 +381,24 @@ class PacienteService
         return DB::transaction(function () use ($paciente, $data) {
             $user = $paciente->user ?? $this->crearUsuarioPaciente($data);
 
-            $user->update([
+            $user->fill([
                 'name' => $this->nombreCompletoPaciente($data),
                 'email' => $data['email'],
             ]);
+            $cambiosUsuario = $user->getDirty();
+            $anterioresUsuario = array_intersect_key($user->getOriginal(), $cambiosUsuario);
 
             if (! empty($data['password'])) {
-                $user->update([
-                    'password' => Hash::make($data['password']),
-                ]);
+                $user->password = Hash::make($data['password']);
+            }
+
+            if ($user->isDirty()) {
+                $user->save();
             }
 
             $this->asegurarRolPaciente($user);
 
-            $paciente->update([
+            $paciente->fill([
                 'user_id' => $user->id,
                 'nombres' => $data['nombres'],
                 'apellido_paterno' => $data['apellido_paterno'],
@@ -394,8 +414,28 @@ class PacienteService
                 'estado' => $data['estado'] ?? $paciente->estado,
                 'observaciones' => $data['observaciones'] ?? null,
             ]);
+            $cambiosPaciente = $paciente->getDirty();
+            $anterioresPaciente = array_intersect_key($paciente->getOriginal(), $cambiosPaciente);
+            if ($paciente->isDirty()) {
+                $paciente->save();
+            }
 
-            $this->registrarActividad($paciente, 'actualizar_paciente', 'Paciente actualizado desde el modulo clinico.');
+            $atributos = $cambiosPaciente;
+            $anteriores = $anterioresPaciente;
+            if (array_key_exists('name', $cambiosUsuario)) {
+                $atributos['nombre_de_usuario'] = $cambiosUsuario['name'];
+                $anteriores['nombre_de_usuario'] = $anterioresUsuario['name'] ?? null;
+            }
+            if (array_key_exists('email', $cambiosUsuario)) {
+                $atributos['correo_de_usuario'] = $cambiosUsuario['email'];
+                $anteriores['correo_de_usuario'] = $anterioresUsuario['email'] ?? null;
+            }
+            if ($atributos !== []) {
+                $this->registrarActividad($paciente, 'actualizar_paciente', 'Se actualizó la información del expediente.', [
+                    'attributes' => $atributos,
+                    'old' => $anteriores,
+                ]);
+            }
 
             return $this->cargar($paciente);
         });
@@ -404,13 +444,20 @@ class PacienteService
     public function cambiarEstado(Paciente $paciente, string $estado): Paciente
     {
         return DB::transaction(function () use ($paciente, $estado) {
-            $paciente->update([
-                'estado' => $estado,
-            ]);
+            $estadoAnterior = $paciente->estado;
+            $paciente->estado = $estado;
+            if ($paciente->isDirty()) {
+                $paciente->save();
+            }
 
-            $this->registrarActividad($paciente, 'cambiar_estado_paciente', 'Estado del paciente actualizado.', [
-                'estado' => $estado,
-            ]);
+            if ($estadoAnterior !== $estado) {
+                $this->registrarActividad($paciente, 'cambiar_estado_paciente', $estado === 'activo'
+                    ? 'Se activó el expediente de la paciente.'
+                    : 'Se inactivó el expediente de la paciente.', [
+                    'attributes' => ['estado' => $estado],
+                    'old' => ['estado' => $estadoAnterior],
+                ]);
+            }
 
             return $this->cargar($paciente);
         });
